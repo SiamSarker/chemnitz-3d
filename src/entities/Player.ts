@@ -93,6 +93,7 @@ export class Player {
   public glassesOn = true;
   public ridingTram = false;
   public sitting = false;
+  public selfieMode = false;
   public readonly nightGlows: NightGlowRef[] = [];
 
   private readonly sound: SoundAPI;
@@ -108,6 +109,7 @@ export class Player {
   private readonly rightArmPivot: THREE.Group;
   private readonly leftForearmPivot: THREE.Group;
   private readonly rightForearmPivot: THREE.Group;
+  private readonly selfiePhoneGroup: THREE.Group;
   private readonly leftLegPivot: THREE.Group;
   private readonly rightLegPivot: THREE.Group;
   private readonly leftKneePivot: THREE.Group;
@@ -302,6 +304,40 @@ export class Player {
     this.leftForearmPivot = leftArm.forearmPivot;
     this.rightArmPivot = rightArm.armPivot;
     this.rightForearmPivot = rightArm.forearmPivot;
+
+    // Stylized mobile smartphone prop (shown only during selfieMode)
+    this.selfiePhoneGroup = new THREE.Group();
+    this.selfiePhoneGroup.position.set(0, -0.34, -0.04);
+    this.selfiePhoneGroup.rotation.set(-1.35, 0, 0);
+    this.selfiePhoneGroup.visible = false;
+    addMesh(
+      this.selfiePhoneGroup,
+      new THREE.BoxGeometry(0.115, 0.215, 0.022),
+      frameDarkMat,
+      0,
+      0,
+      0
+    );
+    const phoneScreenMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x7dd3fc,
+      emissiveIntensity: 0.95,
+      roughness: 0.15,
+    });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.185), phoneScreenMat);
+    screen.position.set(0, 0, 0.012);
+    this.selfiePhoneGroup.add(screen);
+    // Tiny rear camera module facing forward toward the selfie camera
+    addMesh(
+      this.selfiePhoneGroup,
+      new THREE.BoxGeometry(0.045, 0.048, 0.012),
+      makeMat(0x090d14, { roughness: 0.3 }),
+      -0.024,
+      0.068,
+      -0.014,
+      false
+    );
+    this.rightForearmPivot.add(this.selfiePhoneGroup);
 
     // --- Head, Hair, Eyes & Glasses ---
     this.headPivot = new THREE.Group();
@@ -567,6 +603,9 @@ export class Player {
     if (this.ridingTram || this.sitting) {
       return this.onBike;
     }
+    if (this.selfieMode) {
+      this.setSelfieMode(false);
+    }
     this.onBike = !this.onBike;
     this.bikeGroup.visible = this.onBike;
     this.bikePopScale = 0.68;
@@ -585,6 +624,9 @@ export class Player {
   }
 
   public setRidingTram(riding: boolean, snapPos?: THREE.Vector3): void {
+    if (riding && this.selfieMode) {
+      this.setSelfieMode(false);
+    }
     this.ridingTram = riding;
     if (riding) {
       this.velocity.set(0, 0, 0);
@@ -645,6 +687,45 @@ export class Player {
     this.syncHeadlampLight();
   }
 
+  public setSelfieMode(active: boolean, snapPos?: THREE.Vector3, snapYaw?: number): void {
+    this.selfieMode = active;
+    this.selfiePhoneGroup.visible = active;
+    this.velocity.set(0, 0, 0);
+    this.currentSpeed = 0;
+    this.grounded = true;
+    this.coyoteTimer = 0;
+    this.bodyLeanGroup.rotation.set(0, 0, 0);
+    if (active) {
+      if (this.sitting) {
+        this.sitting = false;
+      }
+      if (this.onBike) {
+        this.bikeGroup.visible = false;
+      }
+      if (snapPos) {
+        this.position.copy(snapPos);
+      }
+      if (snapYaw !== undefined) {
+        this.yaw = snapYaw;
+        this.group.rotation.y = snapYaw;
+      }
+    } else {
+      this.bikeGroup.visible = this.onBike;
+      this.characterGroup.position.set(0, 0, 0);
+      this.torsoPivot.rotation.set(0, 0, 0);
+      this.headPivot.rotation.set(0, 0, 0);
+      this.leftLegPivot.rotation.set(0, 0, 0);
+      this.rightLegPivot.rotation.set(0, 0, 0);
+      this.leftKneePivot.rotation.set(0, 0, 0);
+      this.rightKneePivot.rotation.set(0, 0, 0);
+      this.leftArmPivot.rotation.set(0, 0, 0);
+      this.rightArmPivot.rotation.set(0, 0, 0);
+      this.leftForearmPivot.rotation.set(0, 0, 0);
+      this.rightForearmPivot.rotation.set(0, 0, 0);
+    }
+    this.syncHeadlampLight();
+  }
+
   public setNightMode(isNight: boolean): void {
     this.isNight = isNight;
     this.syncHeadlampLight();
@@ -658,6 +739,8 @@ export class Player {
     this.onBike = false;
     this.ridingTram = false;
     this.sitting = false;
+    this.selfieMode = false;
+    this.selfiePhoneGroup.visible = false;
     this.bikeGroup.visible = false;
     this.grounded = true;
     this.coyoteTimer = 0;
@@ -712,6 +795,28 @@ export class Player {
 
     if (this.ridingTram) {
       this.animateStandingIdle(safeDt, elapsed);
+      this.nameBadge.position.y = 2.34;
+      this.lastJumpHeld = input.jump;
+      return;
+    }
+
+    if (this.selfieMode) {
+      this.bodyLeanGroup.rotation.set(0, 0, 0);
+      this.characterGroup.position.y = Math.sin(elapsed * 2.0) * 0.014;
+      // Confident slight selfie stance leaning subtly in
+      this.torsoPivot.rotation.set(-0.06, 0.14, -0.04);
+      this.headPivot.rotation.set(-0.06, -0.08, 0.1 + Math.sin(elapsed * 2.2) * 0.04);
+      // Slight relaxed stance legs
+      this.leftLegPivot.rotation.set(0.08, 0, -0.06);
+      this.rightLegPivot.rotation.set(-0.06, 0, 0.06);
+      this.leftKneePivot.rotation.set(-0.12, 0, 0);
+      this.rightKneePivot.rotation.set(-0.06, 0, 0);
+      // Right arm outstretched straight forward holding the smartphone!
+      this.rightArmPivot.rotation.set(1.68, -0.14, 0.16);
+      this.rightForearmPivot.rotation.set(0.24, 0, 0);
+      // Left arm raised high in a friendly peace/wave salute!
+      this.leftArmPivot.rotation.set(0.35, 0, -2.28 + Math.sin(elapsed * 5.0) * 0.18);
+      this.leftForearmPivot.rotation.set(0.28, 0, 0);
       this.nameBadge.position.y = 2.34;
       this.lastJumpHeld = input.jump;
       return;

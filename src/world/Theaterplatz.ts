@@ -1918,32 +1918,35 @@ export function buildTheaterplatz(): TheaterplatzData {
   // Convention: characters face local -Z, so yaw = Math.PI faces +Z (toward photo camera).
   const gY = (x: number, z: number) => getTheaterplatzGroundHeight(x, z) ?? PLAZA_Y;
 
+  // Foreground center selfie spot for Siam Sarker facing +Z toward selfie camera
   const siamPhotoSpot: FriendAnchor = {
-    pos: new THREE.Vector3(-62.0, gY(-62.0, -347.2), -347.2),
+    pos: new THREE.Vector3(-62.0, gY(-62.0, -343.2), -343.2),
     yaw: Math.PI,
   };
 
+  // Interleaved staggered 2-row group selfie on the Opernhaus Theatron steps!
+  // Every single friend gets their own unobstructed column between front/back rows.
   const photoSpots: FriendAnchor[] = [
-    // 0 Anas (back row)
-    { pos: new THREE.Vector3(-67.8, gY(-67.8, -349.8), -349.8), yaw: Math.PI },
-    // 1 Sooha (back row, beside Anas)
-    { pos: new THREE.Vector3(-65.4, gY(-65.4, -349.8), -349.8), yaw: Math.PI },
-    // 2 Jannatul (front row)
-    { pos: new THREE.Vector3(-64.5, gY(-64.5, -347.2), -347.2), yaw: Math.PI },
-    // 3 Aurpy (front row)
-    { pos: new THREE.Vector3(-67.0, gY(-67.0, -347.2), -347.2), yaw: Math.PI },
-    // 4 Rajeet (back row center)
-    { pos: new THREE.Vector3(-62.0, gY(-62.0, -349.8), -349.8), yaw: Math.PI },
-    // 5 Shakil (back row)
-    { pos: new THREE.Vector3(-58.6, gY(-58.6, -349.8), -349.8), yaw: Math.PI },
-    // 6 Swapnil (back row)
-    { pos: new THREE.Vector3(-56.2, gY(-56.2, -349.8), -349.8), yaw: Math.PI },
-    // 7 Jobayer (front row)
-    { pos: new THREE.Vector3(-57.0, gY(-57.0, -347.2), -347.2), yaw: Math.PI },
-    // 8 Mahi (front row)
-    { pos: new THREE.Vector3(-59.5, gY(-59.5, -347.2), -347.2), yaw: Math.PI },
-    // 9 Mizan (front row)
-    { pos: new THREE.Vector3(-54.5, gY(-54.5, -347.2), -347.2), yaw: Math.PI },
+    // 0 Anas (back row, beside Sooha)
+    { pos: new THREE.Vector3(-66.8, gY(-66.8, -350.3), -350.3), yaw: Math.PI },
+    // 1 Sooha (back row, snugly beside Anas)
+    { pos: new THREE.Vector3(-65.0, gY(-65.0, -350.3), -350.3), yaw: Math.PI },
+    // 2 Jannatul (mid step SEATED!)
+    { pos: new THREE.Vector3(-64.1, gY(-64.1, -347.4), -347.4), yaw: Math.PI, seated: true },
+    // 3 Aurpy (far left front step standing hip-lean + wave)
+    { pos: new THREE.Vector3(-68.2, gY(-68.2, -346.6), -346.6), yaw: Math.PI },
+    // 4 Rajeet (back row peeking right beside Siam's shoulder with glowing laptop!)
+    { pos: new THREE.Vector3(-63.1, gY(-63.1, -350.3), -350.3), yaw: Math.PI },
+    // 5 Shakil (back row toasting cha in clear gap between Siam & Mahi!)
+    { pos: new THREE.Vector3(-60.4, gY(-60.4, -350.3), -350.3), yaw: Math.PI },
+    // 6 Swapnil (back row rockstar guitar pose in clear gap between Mahi & Jobayer!)
+    { pos: new THREE.Vector3(-57.7, gY(-57.7, -350.3), -350.3), yaw: Math.PI },
+    // 7 Jobayer (mid step SEATED aiming compact camera back at Siam!)
+    { pos: new THREE.Vector3(-56.4, gY(-56.4, -347.2), -347.2), yaw: Math.PI, seated: true },
+    // 8 Mahi (mid step SEATED cheering with both arms up!)
+    { pos: new THREE.Vector3(-59.1, gY(-59.1, -347.4), -347.4), yaw: Math.PI, seated: true },
+    // 9 Mizan (far right front step cool low bro squat!)
+    { pos: new THREE.Vector3(-53.8, gY(-53.8, -346.4), -346.4), yaw: Math.PI },
   ];
 
   // Long Biergarten / Mess-Hall Dining Table Pavilion seating (all seated: true)
@@ -2063,7 +2066,7 @@ export function buildTheaterplatz(): TheaterplatzData {
   return {
     group,
     center,
-    photoCameraPos: { yaw: 0, pitch: 0.11, dist: 19.0 },
+    photoCameraPos: { yaw: 0, pitch: 0.06, dist: 16.4 },
     siamPhotoSpot,
     siamCafeSpot,
     friendSpots,

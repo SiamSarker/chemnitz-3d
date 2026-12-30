@@ -288,6 +288,9 @@ function quickTravel(target: QuickTravelTarget): void {
     player.setSitting(false);
     sittingInCircle = false;
   }
+  if (player.selfieMode) {
+    player.setSelfieMode(false);
+  }
   photoMode = false;
   cameraController.setMode('PLAY');
 
@@ -339,14 +342,8 @@ function handleReunionAction(action: ReunionAction): void {
         player.setSitting(false);
         sittingInCircle = false;
       }
-      if (player.onBike) {
-        player.toggleBike();
-      }
       const sp = theaterplatz.siamPhotoSpot;
-      player.position.copy(sp.pos);
-      player.yaw = sp.yaw;
-      player.group.rotation.y = sp.yaw;
-      player.velocity.set(0, 0, 0);
+      player.setSelfieMode(true, sp.pos, sp.yaw);
       cameraController.setMode('PLAY');
       cameraController.setAngles(
         theaterplatz.photoCameraPos.yaw,
@@ -354,12 +351,15 @@ function handleReunionAction(action: ReunionAction): void {
         theaterplatz.photoCameraPos.dist
       );
     } else if (next === 'cafe') {
+      player.setSelfieMode(false);
       const sc = theaterplatz.siamCafeSpot;
       player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -314.7), -314.7);
       player.yaw = sc.yaw;
       player.group.rotation.y = sc.yaw;
       player.velocity.set(0, 0, 0);
       cameraController.setAngles(1.98, 0.28, 12.4);
+    } else {
+      player.setSelfieMode(false);
     }
     return;
   }
@@ -792,6 +792,12 @@ function animate(now: number): void {
       player.setSitting(false, benchStandPos);
       sittingInCircle = false;
     }
+    if (
+      player.selfieMode &&
+      (input.forward !== 0 || input.right !== 0 || input.jump)
+    ) {
+      player.setSelfieMode(false);
+    }
   } else {
     jumpQueued = false;
   }
@@ -970,7 +976,7 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
   squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
   theaterplatz: { x: -63.05, z: -314.6, yaw: 0, cYaw: 1.98, cPitch: 0.28, cDist: 12.4 },
-  'reunion-photo': { x: -62.0, z: -347.2, yaw: Math.PI, cYaw: 0, cPitch: 0.11, cDist: 19.0 },
+  'reunion-photo': { x: -62.0, z: -343.2, yaw: Math.PI, cYaw: 0, cPitch: 0.06, cDist: 16.4 },
 };
 
 const qaApi = {
@@ -1009,8 +1015,6 @@ if (initialView && qaViews[initialView]) {
       reunion.update(0.05, i * 0.05, player.position, true, () => {});
     }
     const sp = theaterplatz.siamPhotoSpot;
-    player.position.copy(sp.pos);
-    player.yaw = sp.yaw;
-    player.group.rotation.y = sp.yaw;
+    player.setSelfieMode(true, sp.pos, sp.yaw);
   }
 }
