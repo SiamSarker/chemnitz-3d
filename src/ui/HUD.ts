@@ -7,6 +7,7 @@ import type {
   SquadAction,
   TimePreset,
 } from '../types';
+import { REUNION_CREW_BIOS } from '../world/TheaterplatzFriends';
 
 export interface HUDRuntimeState {
   timePreset: TimePreset;
@@ -101,6 +102,9 @@ export class HUD {
   private squadBarEl!: HTMLElement;
   private reunionBarEl!: HTMLElement;
   private reunionFormationLabel!: HTMLElement;
+  private btnCrew!: HTMLButtonElement;
+  private btnCrewClose!: HTMLButtonElement;
+  private crewPopoverEl!: HTMLElement;
   private photoToolbarEl!: HTMLElement;
   private photoToastEl!: HTMLElement;
   private photoToastTitle!: HTMLElement;
@@ -125,6 +129,7 @@ export class HUD {
   private lastGameState: GameState | null = null;
   private inPhotoMode = false;
   private helpOpen = false;
+  private crewOpen = false;
 
   constructor(root: HTMLElement, callbacks: HUDCallbacks) {
     this.root = root;
@@ -323,6 +328,28 @@ export class HUD {
                 <kbd class="reunion-key">P</kbd>
                 <span class="reunion-label">Photo Mode</span>
               </button>
+              <button type="button" class="reunion-btn reunion-btn-crew" data-action="toggle-crew" aria-expanded="false">
+                <span class="reunion-label">Crew</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="hud-crew-popover hidden" data-el="crew-popover" role="dialog" aria-label="Our Crew bios">
+            <div class="crew-popover-header">
+              <span class="crew-popover-title">OUR CREW • BANGLADESH, USA &amp; CHEMNITZ</span>
+              <button type="button" class="help-popover-close" data-action="close-crew" aria-label="Close crew bios">&times;</button>
+            </div>
+            <div class="crew-popover-grid">
+              ${REUNION_CREW_BIOS.map(
+                (entry) => `
+                <div class="crew-bio-card">
+                  <div class="crew-bio-top">
+                    <span class="crew-bio-name">${entry.name}</span>
+                    <span class="crew-bio-loc">${entry.location}</span>
+                  </div>
+                  <p class="crew-bio-fact">${entry.fact}</p>
+                </div>`
+              ).join('')}
             </div>
           </div>
 
@@ -436,6 +463,9 @@ export class HUD {
     this.squadBarEl = q('[data-el="squad-bar"]');
     this.reunionBarEl = q('[data-el="reunion-bar"]');
     this.reunionFormationLabel = q('[data-el="reunion-formation-label"]');
+    this.btnCrew = q<HTMLButtonElement>('[data-action="toggle-crew"]');
+    this.btnCrewClose = q<HTMLButtonElement>('[data-action="close-crew"]');
+    this.crewPopoverEl = q('[data-el="crew-popover"]');
     this.photoToolbarEl = q('[data-el="photo-toolbar"]');
     this.photoToastEl = q('[data-el="photo-toast"]');
     this.photoToastTitle = q('[data-el="photo-toast-title"]');
@@ -478,14 +508,23 @@ export class HUD {
     this.btnHelpClose.addEventListener('click', () => {
       this.setHelpOpen(false);
     });
+    this.btnCrew.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setCrewOpen(!this.crewOpen);
+      this.btnCrew.blur();
+    });
+    this.btnCrewClose.addEventListener('click', () => {
+      this.setCrewOpen(false);
+    });
     document.addEventListener('pointerdown', (e) => {
-      if (!this.helpOpen) return;
       const target = e.target as Node | null;
       if (!target) return;
-      if (this.helpPopoverEl.contains(target) || this.btnHelp.contains(target)) {
-        return;
+      if (this.helpOpen && !this.helpPopoverEl.contains(target) && !this.btnHelp.contains(target)) {
+        this.setHelpOpen(false);
       }
-      this.setHelpOpen(false);
+      if (this.crewOpen && !this.crewPopoverEl.contains(target) && !this.btnCrew.contains(target)) {
+        this.setCrewOpen(false);
+      }
     });
     this.travelButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -543,6 +582,13 @@ export class HUD {
     this.helpPopoverEl.classList.toggle('hidden', !open);
     this.btnHelp.classList.toggle('active', open);
     this.btnHelp.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  private setCrewOpen(open: boolean): void {
+    this.crewOpen = open;
+    this.crewPopoverEl.classList.toggle('hidden', !open);
+    this.btnCrew.classList.toggle('active', open);
+    this.btnCrew.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   public toggleHelp(): void {
@@ -607,6 +653,7 @@ export class HUD {
       this.lastGameState = snapshot.state;
       if (snapshot.state !== 'RUSH' && snapshot.state !== 'FREEROAM') {
         this.setHelpOpen(false);
+        this.setCrewOpen(false);
       }
       this.titleOverlay.classList.toggle('hidden', snapshot.state !== 'TITLE');
       this.gameHud.classList.toggle(
@@ -698,6 +745,9 @@ export class HUD {
     }
     if (state.photoMode && this.helpOpen) {
       this.setHelpOpen(false);
+    }
+    if ((state.photoMode || !state.inTheaterplatz) && this.crewOpen) {
+      this.setCrewOpen(false);
     }
     this.inPhotoMode = state.photoMode;
     this.gameHud.classList.toggle('photo-mode', state.photoMode);

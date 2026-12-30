@@ -26,8 +26,73 @@ type FriendStyle =
   | 'mahi'
   | 'mizan';
 
+export interface CrewBioEntry {
+  name: string;
+  location: string;
+  fact: string;
+}
+
+export const REUNION_CREW_BIOS: CrewBioEntry[] = [
+  {
+    name: 'Siam',
+    location: 'Chemnitz / Bangladesh',
+    fact: 'Host of this 3D reunion — missing Bangladesh uni days and bringing the whole US & BD crew together. Ask Anas for the real Siam lore!',
+  },
+  {
+    name: 'Anas',
+    location: 'Married to Sooha',
+    fact: 'Classic professor energy who used to teach everyone in class — still loves cracking jokes, having fun, and telling stories about Siam.',
+  },
+  {
+    name: 'Sooha',
+    location: 'Married to Anas',
+    fact: 'The warm heart of the crew who checks on everyone’s well-being, keeps everyone fed, and gently balances Anas’s professor mode.',
+  },
+  {
+    name: 'Jannatul',
+    location: 'Uni Squad',
+    fact: 'Sharp, witty friend who remembers every chaotic Bangladesh uni story and teams up with Sooha & Aurpy for the best banter.',
+  },
+  {
+    name: 'Aurpy',
+    location: 'USA',
+    fact: 'Married with a child in America, Swapnil’s housemate right now, and the group’s social-media & Snapchat queen sending snaps nonstop.',
+  },
+  {
+    name: 'Rajeet',
+    location: 'Tech Guy',
+    fact: 'Deep into tech, gadgets, and setups — spends hours tinkering, debugging life, and rescuing everyone’s devices.',
+  },
+  {
+    name: 'Shakil',
+    location: 'USA',
+    fact: 'Living in America, goes out on spontaneous hangouts with Jobayer, and used to talk for hours with Mahi back in Bangladesh.',
+  },
+  {
+    name: 'Swapnil',
+    location: 'USA',
+    fact: 'Currently living with Aurpy and her family in America — ultra-chill music guy who stays relaxed no matter what.',
+  },
+  {
+    name: 'Jobayer',
+    location: 'USA',
+    fact: 'Recently moved from Bangladesh to America — super chill vibe, adjusting to US life, and goes out hanging with Shakil.',
+  },
+  {
+    name: 'Mahi',
+    location: 'Uni Squad',
+    fact: 'Warm, funny close friend of Shakil from Bangladesh days — checks in sweetly, then occasionally disappears before popping back up!',
+  },
+  {
+    name: 'Mizan',
+    location: 'Bangladesh',
+    fact: 'Still back home in Bangladesh, recently married, super normal and down-to-earth — and quietly quite rich.',
+  },
+];
+
 interface FriendProfile {
   name: string;
+  bio: string;
   gender: FriendGender;
   style: FriendStyle;
   defaultActivity: FriendActivity;
@@ -127,6 +192,7 @@ const MAX_CAFE_MINGLERS = 3;
 const FRIEND_PROFILES: FriendProfile[] = [
   {
     name: 'Anas',
+    bio: REUNION_CREW_BIOS[1].fact,
     gender: 'male',
     style: 'anas',
     defaultActivity: 'teach',
@@ -138,18 +204,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x272c36,
     shoeHex: 0x3b2a1e,
     lines: [
-      'Notice the symmetry of the Opernhaus portico — classic Neo-Baroque geometry, write that down for the viva!',
-      'Okay class, quick attendance check before we go for cha: everyone survived German stairs?',
-      'Exam-night crash courses built our character! Though Sooha says my vacation syllabus is cancelled.',
-      'Even on holiday in Chemnitz, a good professor always carries a backup clipboard. Just in case!',
+      'People think professor mode means strict rules, but half my lectures back in Bangladesh ended in everyone laughing.',
+      'Ask me anything about Siam! I still remember his legendary exam-night pep talks and last-minute canteen dashes.',
+      'Notice the symmetry of the Opernhaus portico — okay fine, Sooha says no grading until after hot cha!',
+      'In Bangladesh you couldn’t walk five steps without running into a friend. Look at us recreating that right here!',
+      'Even on vacation I bring a backup clipboard — mostly to keep track of who owes singara now.',
     ],
     chatLines: [
-      'Siam bro! Ten out of ten tour guide vibes — consider yourself exempt from my surprise quiz!',
-      'Between us, teaching these legends in uni was way easier than herding them for a group photo!',
+      'Siam bro! Want me to tell the crew about your iconic Bangladesh uni moments? Ten out of ten memories!',
+      'Funny how we started in noisy Bangladesh classrooms and now we’re all laughing in Chemnitz.',
+      'Relax, bro — zero surprise quizzes today! Though Sooha is definitely checking if you’ve eaten.',
+      'Teaching this bunch was easy; getting everyone in the same time zone was the real final exam!',
     ],
   },
   {
     name: 'Sooha',
+    bio: REUNION_CREW_BIOS[2].fact,
     gender: 'female',
     style: 'sooha',
     defaultActivity: 'couple',
@@ -161,18 +231,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x302f38,
     shoeHex: 0x4b2e36,
     lines: [
-      'Yes, I married the professor — and yes, I am officially confiscating his clipboard until Monday!',
-      'Anas just pointed at the fountain and started a lecture on fluid dynamics. Send emergency cha!',
-      'Honestly, standing here beside Anas with the whole uni crew feels like the sweetest plot twist.',
-      'From exam-night panic to Chemnitz Theaterplatz? We really glowed up, everyone!',
+      'Alright quick check-in: has everyone eaten, slept properly, and drunk enough water today? Yes, I keep tabs on all of you!',
+      'Yes, I married the fun professor — and yes, I confiscate his clipboard whenever he tries to lecture on vacation.',
+      'Mahi pops in sweetly then vanishes for a week, so whenever she replies I screenshot it for proof!',
+      'Life abroad gets quiet, which is why I miss the chaotic warmth of our Bangladesh evenings so much.',
+      'Seeing Aurpy, Shakil, Swapnil, Jobayer, and Mizan together in one square makes my heart so full.',
     ],
     chatLines: [
-      'Siam! Please tell Anas there are zero extra credits for admiring St.-Petri-Kirche architecture!',
-      'So happy we finally got everyone in one square instead of a chaotic WhatsApp group call!',
+      'Siam! First tell me honestly — are you eating well in Germany and not surviving only on ramen and coffee?',
+      'So glad you built this place! Way better than chasing replies across three different time zones.',
+      'Ask Anas about you and he’ll turn a two-minute story into a full heartwarming lecture!',
+      'Take care of yourself, okay? Everyone here genuinely loves catching up with you.',
     ],
   },
   {
     name: 'Jannatul',
+    bio: REUNION_CREW_BIOS[3].fact,
     gender: 'female',
     style: 'jannatul',
     defaultActivity: 'coffee',
@@ -184,18 +258,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x1e293b,
     shoeHex: 0x2c3e50,
     lines: [
-      'I brought a smart notebook to plan the trip, and somehow 90% of the notes just say "cha break".',
-      'Look at this European square — peak aesthetic, zero PowerPoint deadlines, maximum adda energy!',
-      'Who else remembers surviving 8 AM lectures solely on canteen singara and last-minute notes?',
-      'Team Sooha forever! No surprise lectures allowed within 500 meters of this fountain.',
+      'I swear my notebook holds every chaotic story from our Bangladesh bachelor days — rainy rooftops, canteen tea, all of it.',
+      'Team Sooha forever! Somebody has to keep everyone organized while Anas cracks professor jokes.',
+      'Between Aurpy sending 40 snaps a day and Shakil debating US plans, our group chat never sleeps.',
+      'Who else remembers surviving 8 AM Bangladesh lectures solely on singara and borrowed notes?',
+      'Look at this European square — peaceful, crisp air, zero traffic jams, and the best squad around.',
     ],
     chatLines: [
-      'Siam, this square is gorgeous! Did you already grab a coffee or are we raiding the café terrace?',
+      'Siam, this square is gorgeous! Feels like a calm break from all the crazy schedules lately.',
+      'How are you liking life outside Bangladesh compared to our loud, lovable Dhaka days?',
+      'Don’t let Aurpy catch you blinking — that snap will live on the group chat forever!',
       'Tell everyone to hold still when Jobayer counts to three — we need one clean postcard shot!',
     ],
   },
   {
     name: 'Aurpy',
+    bio: REUNION_CREW_BIOS[4].fact,
     gender: 'female',
     style: 'aurpy',
     defaultActivity: 'chat',
@@ -207,18 +285,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x262933,
     shoeHex: 0x3b1b29,
     lines: [
-      'My body clock is still on US time, so technically this afternoon cha is my midnight snack!',
-      'America has drive-thru everything, yet somehow nothing beats sitting outdoors for real uni adda.',
-      'Love this Chemnitz backdrop — fits my burgundy coat better than any airport terminal!',
-      'Wait, who brought the playlist? If someone drops a classic uni anthem I might actually tear up.',
+      'Hold still everyone — Snapchat streak won’t maintain itself! Smile for a quick Theaterplatz snap!',
+      'Living in America with a married life and a little one keeps me busy, so Swapnil living with us makes the house way funnier!',
+      'I send so many pictures and snaps from the USA just so nobody feels far away from Bangladesh.',
+      'America is clean and organized, sure, but I still miss spontaneous evening adda and street food back home.',
+      'If my baby wakes up during another acoustic guitar session from Swapnil, he’s officially on lullaby duty!',
     ],
     chatLines: [
-      'Siam! Six hours of jet lag vanished the second I saw everybody laughing in this square!',
-      'Cute city you picked, bro — way cozier than rushing between US grocery runs!',
+      'Siam! Wait, stand right there — I need a snap of the Chemnitz host to blast on my social media!',
+      'Honestly, US life feels fast and quiet sometimes, so hanging out like our Bangladesh days feels amazing.',
+      'Swapnil stays so chill at our house even while I’m chasing my kid and spamming photos!',
+      'Cute city you picked, bro — way cozier than rushing between American grocery runs!',
     ],
   },
   {
     name: 'Rajeet',
+    bio: REUNION_CREW_BIOS[5].fact,
     gender: 'male',
     style: 'rajeet',
     defaultActivity: 'tech',
@@ -231,18 +313,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x2d3748,
     isFuller: true,
     lines: [
-      'Theaterplatz is running at a silky 60 FPS today — even the fountain particles are properly culled!',
+      'Spend half my life knee-deep in tech, specs, and setups — and the other half fixing everyone’s phone storage.',
       'Running diagnostics on Chemnitz Wi-Fi... latency is decent, cha levels critically low.',
-      'Don’t mind the open laptop, bro — just pushing one tiny hotfix before our group photo!',
-      'Remember uni project night? Four laptops, one extension cord, zero sleep, pure legendary chaos.',
+      'Don’t mind the open laptop, bro — just tweaking one tiny thing before Aurpy posts another 20 snaps.',
+      'Remember Bangladesh uni project night? Four laptops, one extension cord, zero sleep, pure legendary chaos.',
+      'Mizan stays humble and chill back in Bangladesh, meanwhile I’m trying to convince him to upgrade his home router!',
     ],
     chatLines: [
-      'Yo Siam! Need an app that tracks whose turn it is to buy cha? Give me twenty minutes!',
+      'Yo Siam! Ask me about any gadget, laptop, or app — tech talk is my natural habitat.',
+      'Crazy to think we went from borrowing pendrives in Bangladesh labs to meeting in 3D Chemnitz!',
+      'Need an app that pings Mahi whenever she disappears from the chat? Give me ten minutes!',
       'Comfort fit hoodie, clean laptop thermals, full squad online — zero bugs detected today!',
     ],
   },
   {
     name: 'Shakil',
+    bio: REUNION_CREW_BIOS[6].fact,
     gender: 'male',
     style: 'shakil',
     defaultActivity: 'coffee',
@@ -254,18 +340,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x252b36,
     shoeHex: 0x0f3d2e,
     lines: [
-      'US iced coffee is basically flavored ice cubes — this warm European cup finally respects my soul!',
-      'Baseball cap stays on even in Neo-Baroque Europe. Gotta represent the America crew!',
-      'Back home it’s way too early to be awake, yet one whiff of good cha and I’m wide open!',
-      'Bro, Swapnil’s guitar + Theaterplatz sunset = instant movie soundtrack vibes.',
+      'Life in America moves fast, so whenever Jobayer and I are free we debate heading out for coffee, food, or a random drive.',
+      'Back in Bangladesh Mahi and I could talk for hours about absolutely nothing — honestly those were peak days.',
+      'US iced coffee is basically flavored ice cubes! Nothing hits like warm roadside cha back home.',
+      'Baseball cap stays on even in Europe. Gotta represent the USA crew properly!',
+      'Wait, if Jobayer actually agrees on a hangout spot without rescheduling, somebody mark the calendar!',
     ],
     chatLines: [
-      'Siam bro! Walked straight across oceans and time zones for this adda — totally worth it!',
-      'Hold on, I’m rating every café near this square on the official Cha-Satisfaction Index.',
+      'Siam bro! How are you feeling living abroad? In the USA the streets are quiet, so I really miss Bangladesh energy.',
+      'Jobayer just got here recently, so we’re always trying to plan random outings together.',
+      'Whenever Mahi pops back into the chat after disappearing, we pick right up like zero time passed!',
+      'Crossed oceans and time zones for this adda — totally worth it, bro!',
     ],
   },
   {
     name: 'Swapnil',
+    bio: REUNION_CREW_BIOS[7].fact,
     gender: 'male',
     style: 'swapnil',
     defaultActivity: 'music',
@@ -277,18 +367,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x272d38,
     shoeHex: 0x452f1c,
     lines: [
-      'Take a request! Acoustic uni nostalgia chords, or the soundtrack for surviving 3 AM US jet lag?',
-      'Carried this guitar across half the globe — the airport security guy asked for a chorus too!',
-      'One strum by the Opernhaus and suddenly we’re all sitting on the campus steps again.',
-      'Mizan, stop tapping your foot off-beat or I’m handing you the tambourine duties!',
+      'Living with Aurpy and her family in America right now — noisy in the best way, lots of baby laughs and snaps!',
+      'No stress, no rush. Give me a guitar, a chill playlist, and good company and I’m totally set.',
+      'In the USA everything runs by schedule, so I just stay relaxed and keep the music playing.',
+      'One strum here and suddenly we’re all sitting on the Bangladesh campus steps singing off-key.',
+      'Mizan, stop tapping your foot off-beat or I’m putting you on permanent tambourine duty!',
     ],
     chatLines: [
-      'Siam! Cue up the golden sky — this acoustic chorus hits way harder in Chemnitz!',
-      'Bro, after the group photo we owe everyone an unplugged Theaterplatz jam session!',
+      'Siam, bro! Just take it easy and soak this in — the golden light here matches an acoustic chorus.',
+      'America feels pretty calm and spacious, though nothing beats a rainy evening in Bangladesh with friends.',
+      'Living at Aurpy’s place keeps life fun — I play soft chords while she’s sending snaps to everyone!',
+      'After the group photo we owe everyone an unplugged Theaterplatz jam session!',
     ],
   },
   {
     name: 'Jobayer',
+    bio: REUNION_CREW_BIOS[8].fact,
     gender: 'male',
     style: 'jobayer',
     defaultActivity: 'camera',
@@ -300,18 +394,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x242a34,
     shoeHex: 0x1e293b,
     lines: [
+      'Left Bangladesh recently and still adjusting to America — super wide roads, quiet nights, way less honking!',
+      'Staying chill about the transition. Going out with Shakil definitely makes US weekends way more fun.',
+      'Should Shakil and I grab dinner tonight or just go on a random road drive? Classic weekend dilemma.',
       'Nobody blink! The golden light hitting Opernhaus Chemnitz right now is pure cinema.',
-      'In America I take photos of skyscrapers; here I’m capturing the best ten people I know.',
-      'Tip for the group shot: squeeze in slightly, chins up, and pretend exam week never existed!',
-      'Check the angle — St.-Petri spire on the left, fountain sparkle in front, full squad in frame!',
+      'Back home we complained about Dhaka traffic — funny how I actually miss that noise a little now!',
     ],
     chatLines: [
-      'Siam! Hit Photo Mode whenever you’re ready — I already dialed in the Opernhaus framing!',
-      'Bro, this postcard shot is going straight into the legendary reunion hall of fame!',
+      'Siam bro! Feels great catching up — leaving Bangladesh recently made me appreciate moments like this twice as much.',
+      'How do you feel living abroad? In the USA it’s peaceful and bright, just misses that spontaneous friend drop-in vibe.',
+      'Shakil keeps pitching weekend plans, so we’re definitely turning one of them into a real outing soon!',
+      'Hit Photo Mode whenever you’re ready — I already dialed in the Opernhaus framing!',
     ],
   },
   {
     name: 'Mahi',
+    bio: REUNION_CREW_BIOS[9].fact,
     gender: 'female',
     style: 'mahi',
     defaultActivity: 'chat',
@@ -323,18 +421,22 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x312e3d,
     shoeHex: 0x5c374c,
     lines: [
-      'Can we pause time right here? Every single one of us laughing in the same square feels surreal!',
+      'Hi everyone, yes I’m alive! I check in, vanish mysteriously for a bit, and then appear right when the tea gets good.',
+      'Shakil and I used to talk nonstop back in Bangladesh — best uni memories ever, hands down.',
       'Who else misses racing to the uni canteen between labs just to claim the corner table?',
-      'Love how the pastel walls here match my sweater-coat — Chemnitz understood the assignment!',
-      'Rajeet, put down the laptop for five minutes before Mizan unplugs your imaginary Ethernet!',
+      'Sooha always checks if I’m okay when I go quiet. Honestly, best caretaker in the squad!',
+      'Can we pause time right here? Every single one of us laughing in the same square feels surreal!',
     ],
     chatLines: [
-      'Siam! Thank you for bringing us all together in 3D Chemnitz — my heart is SO full!',
+      'Siam! I promise I won’t disappear right after this chat — this 3D Chemnitz reunion is too good to leave!',
+      'Funny how noisy, crowded Bangladesh felt tiring back then, and now it’s the warmest memory we all share.',
+      'Ask Shakil how many hours we used to talk back home — we basically kept the telecom network busy!',
       'Promise me we’re doing a group wave in front of the Opernhaus steps before sunset!',
     ],
   },
   {
     name: 'Mizan',
+    bio: REUNION_CREW_BIOS[10].fact,
     gender: 'male',
     style: 'mizan',
     defaultActivity: 'chat',
@@ -346,78 +448,138 @@ const FRIEND_PROFILES: FriendProfile[] = [
     pantsHex: 0x232832,
     shoeHex: 0x1e3026,
     lines: [
-      'We used to debate life over half a cup of canteen cha — now look at us debating European cafés!',
-      'Bro, Swapnil’s guitar + Anas’s dad-jokes + Rajeet’s laptop = peak university reunion starter pack.',
-      'I swear my energy bar jumped straight to 100% the moment everyone showed up at Theaterplatz!',
-      'If anyone calls this a short meet-up, I’m confiscating every return ticket in the square!',
+      'Still holding down the fort back in Bangladesh! Got married recently and life’s been super normal and peaceful.',
+      'No flexing here, bro — regular guy, simple tea, happy married life... okay maybe I can cover the singaras.',
+      'You US & Europe folks complain about missing traffic horns until you visit Dhaka on a rainy evening!',
+      'We used to debate life over half a cup of canteen cha in Bangladesh — now look at us in Chemnitz!',
+      'If anyone calls this a short meet-up, I’m buying everyone’s return cha just to keep you here longer.',
     ],
     chatLines: [
-      'Siam bro! Best reunion vibe ever — no rush, full adda, zero roll call!',
-      'Tell Jobayer to snap three extra frames because I always blink on the first one!',
+      'Siam bro! Still in Bangladesh representing the home crew — married life is treating me well!',
+      'Just tell me whenever you visit home again; I’m keeping it low-key, normal, and treating the whole squad!',
+      'You guys abroad feel the quiet streets; back home it’s loud, chaotic, and somehow still feels like home.',
+      'Swapnil’s chill guitar + Anas’s Siam stories + Rajeet’s tech talk = peak reunion pack!',
     ],
   },
 ];
 
-// 4 hilarious, warm, respectful timed comedy skits (2.4s spacing)
+// 7 varied, warm, hilarious timed English comedy skits (2.4s spacing)
 const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
-  // Skit 1: Anas lecturing on vacation + Sooha playfully shutting it down + Jannatul backing Sooha!
-  [
-    {
-      friendIndex: 0,
-      text: 'Okay everyone, quick pop quiz: spot the Neo-Baroque cornice on the Opernhaus — worth five bonus marks!',
-    },
-    {
-      friendIndex: 1,
-      text: 'Husband dear, we are on VACATION! Zero quizzes, zero clipboards — unless you’re grading who gets extra cha!',
-    },
-    {
-      friendIndex: 2,
-      text: 'Motion seconded! Sooha has spoken — syllabus officially postponed until next semester!',
-    },
-  ],
-  // Skit 2: Rajeet flexing Theaterplatz FPS, Wi-Fi & laptop specs + Mizan teasing him to fix the cha machine!
-  [
-    {
-      friendIndex: 4,
-      text: 'Check this out: Theaterplatz is rendering silky 60 FPS, zero packet loss, and my silver laptop is barely warming up!',
-    },
-    {
-      friendIndex: 9,
-      text: 'Genius specs, bro! Now can you deploy a quick patch to make that café cha machine run 10x faster?',
-    },
-    {
-      friendIndex: 4,
-      text: 'Whoa, let’s not get crazy — hardware cha bugs require a full sprint and at least two singaras.',
-    },
-  ],
-  // Skit 3: America crew (Aurpy, Shakil, Swapnil, Jobayer) joking about 3 AM jet lag & US coffee vs proper uni adda!
+  // Skit 1: Aurpy's social-media Snaps, baby, and chill housemate Swapnil in America
   [
     {
       friendIndex: 3,
-      text: 'US crew roll call! Is anybody else’s brain screaming that it’s 3 AM while drinking afternoon European cha?',
-    },
-    {
-      friendIndex: 5,
-      text: '100%! Back in America I’m staring at iced coffee at dawn — here I finally found warm tea with real uni adda!',
+      text: 'Okay everybody freeze — quick Snap for the story! Living in the USA with a baby keeps me running, so I document everything!',
     },
     {
       friendIndex: 6,
-      text: 'Jet lag? Nah, Swapnil’s guitar chords cure time zones. Jobayer, snap the evidence before we yawn!',
+      text: 'Can confirm — I live with Aurpy and her family now, and I’ve accidentally appeared in at least nine Snap streaks before breakfast.',
+    },
+    {
+      friendIndex: 3,
+      text: 'Hey, you’re super chill with that guitar, Swapnil! You basically provide the background music for my whole feed!',
+    },
+    {
+      friendIndex: 2,
+      text: 'Honestly the funniest roommate combo in America right now!',
     },
   ],
-  // Skit 4: Mahi & Mizan nostalgic bachelor's uni canteen throwback + everyone thrilled to be together in Chemnitz!
+  // Skit 2: Shakil & Jobayer planning a US outing while Mahi pops back up after disappearing
   [
     {
-      friendIndex: 8,
-      text: 'Remember squeezing twelve chairs around one tiny uni canteen table sharing notes the night before finals?',
-    },
-    {
-      friendIndex: 9,
-      text: 'How could I forget! Half exam panic, half non-stop laughter — and somehow we all actually graduated!',
+      friendIndex: 5,
+      text: 'Jobayer, real talk — are we actually going out this weekend in the USA or are we going to debate plans until Sunday night?',
     },
     {
       friendIndex: 7,
-      text: 'From that crammed canteen table to Chemnitz Theaterplatz together — best glow-up photo of our lives!',
+      text: 'Bro I just left Bangladesh recently, give me a second to enjoy not sitting in traffic! Maybe a chill drive and good food?',
+    },
+    {
+      friendIndex: 8,
+      text: 'Hey guys! Sorry I vanished again for a bit — did I just hear food and hangout plans without inviting me?!',
+    },
+    {
+      friendIndex: 5,
+      text: 'Ladies and gentlemen, Mahi has returned to the chat! Instant flashback to our four-hour Bangladesh talks!',
+    },
+  ],
+  // Skit 3: Anas sharing Siam's uni lore while Sooha runs a full well-being check on everyone
+  [
+    {
+      friendIndex: 0,
+      text: 'You know, anyone who wants the real lore on Siam back in Bangladesh should just ask me — professor’s memory never forgets!',
+    },
+    {
+      friendIndex: 1,
+      text: 'Before storytime starts: everyone slept enough? Eaten properly? Drinking water? Yes, I am checking on all ten of you!',
+    },
+    {
+      friendIndex: 0,
+      text: 'See? I bring the jokes and Siam stories, and Sooha makes sure nobody skips lunch. Balanced team!',
+    },
+  ],
+  // Skit 4: Newlywed Mizan in Bangladesh (normal & quietly rich) while Rajeet pitches tech gear
+  [
+    {
+      friendIndex: 4,
+      text: 'Yo Mizan, congrats on getting married in Bangladesh! Since you’re living well, ready to upgrade to a ridiculous smart-home setup?',
+    },
+    {
+      friendIndex: 9,
+      text: 'Haha chill Rajeet, I’m just a normal guy enjoying married life and plain cha! Though... okay, send me the link later.',
+    },
+    {
+      friendIndex: 4,
+      text: 'YES! That’s basically a green light. Opening three benchmark tabs right now!',
+    },
+  ],
+  // Skit 5: USA life vs. living in Bangladesh (quiet streets vs. warm chaotic adda)
+  [
+    {
+      friendIndex: 3,
+      text: 'Weirdest thing about living in the USA? Everything is so quiet and spotless — sometimes I miss random evening noise in Bangladesh.',
+    },
+    {
+      friendIndex: 7,
+      text: '100%. Leaving Bangladesh recently made me realize how much charm those chaotic streets and spontaneous friend drop-ins had.',
+    },
+    {
+      friendIndex: 5,
+      text: 'We spent years wishing for calm roads, and now we’re abroad getting nostalgic for horns and roadside singara!',
+    },
+    {
+      friendIndex: 9,
+      text: 'Don’t worry, I’m keeping the Bangladesh fort warm until you all visit — first round of cha is on me!',
+    },
+  ],
+  // Skit 6: Anas's playful professor pop-quiz shut down by Sooha & Jannatul
+  [
+    {
+      friendIndex: 0,
+      text: 'Okay class, quick fun quiz: spot the Neo-Baroque cornice on the Opernhaus — worth five bonus marks toward absolutely nothing!',
+    },
+    {
+      friendIndex: 1,
+      text: 'Husband dear, zero quizzes on reunion day! Only mandatory assignment is smiling for Aurpy’s Snap.',
+    },
+    {
+      friendIndex: 2,
+      text: 'Motion seconded! Team Sooha wins — syllabus officially cancelled!',
+    },
+  ],
+  // Skit 7: Shakil & Mahi's classic Bangladesh talks + Swapnil's chill acoustic soundtrack
+  [
+    {
+      friendIndex: 8,
+      text: 'Remember in Bangladesh how Shakil and I would start a five-minute chat and suddenly it was midnight?',
+    },
+    {
+      friendIndex: 5,
+      text: 'Every single time! Canteen gossip, life advice, random jokes — zero boredom ever.',
+    },
+    {
+      friendIndex: 6,
+      text: 'Queue up a chill guitar chord for that memory — honestly, those Bangladesh uni days really hit different.',
     },
   ],
 ];
@@ -455,54 +617,89 @@ interface PairDialogue {
 
 const PAIR_DIALOGUES: PairDialogue[] = [
   {
+    pair: [3, 6],
+    a: 'Swapnil, hold on — let me get one Snap of you with the guitar for my story!',
+    b: 'Living with you and your little one in America keeps me famous on social media already.',
+    c: 'At least you stay chill while I’m juggling baby snacks and twenty photo uploads!',
+  },
+  {
+    pair: [5, 7],
+    a: 'So Jobayer, are we actually going out this weekend in the USA or staying in?',
+    b: 'Since leaving Bangladesh recently I’m keeping it chill — maybe coffee and a drive?',
+    c: 'Deal! Let’s pick a spot before Sunday night sneaks up on us again.',
+  },
+  {
+    pair: [5, 8],
+    a: 'Mahi! Look who popped back into the chat after disappearing for a bit!',
+    b: 'I always come back! Remember how we used to talk for hours back in Bangladesh?',
+    c: 'Could never forget — those nonstop talks honestly carried us through uni!',
+  },
+  {
     pair: [0, 1],
-    a: 'Look at the Opernhaus symmetry, Sooha — textbook Neo-Baroque!',
-    b: 'Husband, take one breath without lecturing! Come look at the fountain instead!',
-    c: 'Fine, fine — bonus marks only if we grab hot cha after this!',
+    a: 'Wait till everyone asks me about Siam’s best Bangladesh university stories!',
+    b: 'First make sure everyone’s doing okay and eaten something warm today, professor!',
+    c: 'Fine, fine — fun stories right after Sooha finishes her official well-being check!',
   },
   {
-    pair: [4, 9],
-    a: 'Bro, I swear the fountain water physics are smoother than uni lab PCs.',
-    b: 'Haha classic Rajeet! Let’s just enjoy Chemnitz before you inspect the Wi-Fi too!',
-    c: 'Already pinged it — 18 ms! Totally solid reunion server.',
-  },
-  {
-    pair: [8, 5],
-    a: 'Walking past St.-Petri-Kirche feels like we’re in a postcard!',
-    b: 'For real, Mahi! Way better view than the morning traffic back home!',
-    c: 'Zero horns, cool breeze, and hot singara? Ten out of ten!',
+    pair: [9, 4],
+    a: 'Married life back in Bangladesh is chill and normal, bro — nothing flashy.',
+    b: 'Come on Mizan, you’re quietly rich! Let me help you pick one crazy tech upgrade!',
+    c: 'Haha send the specs later, Rajeet — right now I’m just enjoying tea with everyone.',
   },
   {
     pair: [3, 2],
-    a: 'Jannatul, my jet lag is gone the moment we started chatting together!',
-    b: 'Same Aurpy! Wait till Swapnil starts playing by the Opernhaus steps!',
-    c: 'That’s going to make me miss uni campus all over again.',
+    a: 'Look at this Snap of my kid from back in the USA — growing up so fast!',
+    b: 'Aww Aurpy! Your social media keeps all of us connected across oceans!',
+    c: 'Miss having everyone drop by randomly like we used to in Bangladesh though.',
+  },
+  {
+    pair: [8, 1],
+    a: 'Hey Sooha, sorry I went quiet on the chat again — life got busy!',
+    b: 'You know I’ll always check in on you, Mahi! As long as you’re happy and healthy.',
+    c: 'That’s why you’re the heart of this whole crew.',
   },
   {
     pair: [6, 7],
-    a: 'Jobayer, snap a candid shot right in front of those tall columns!',
-    b: 'Already framing it, bro — golden hour light hits that guitar perfectly!',
-    c: 'Nice! Send that straight to the group chat before I forget the chords.',
+    a: 'How’s America feeling so far since you left Bangladesh recently, Jobayer?',
+    b: 'Super quiet and smooth — honestly I’m just staying chill and taking it day by day.',
+    c: 'Same vibe here at Aurpy’s place. Hanging out with Shakil makes weekends fly too!',
   },
   {
-    a: 'Remember standing in the campus corridor right before viva exams?',
-    b: 'Haha now we’re chilling at Theaterplatz with zero exams and full adda!',
-    c: 'Honestly the best upgrade of our whole lives.',
+    pair: [0, 9],
+    a: 'Look at newlywed Mizan still holding down Bangladesh for all of us!',
+    b: 'Haha someone had to stay home, bro! Tell Siam we need a proper adda next time he visits.',
+    c: 'Count on it — I’ve got a whole folder of Siam stories waiting for that reunion!',
   },
   {
-    a: 'This breeze around the fountain feels SO peaceful — we should do this more!',
-    b: '100%! So good catching up properly instead of rushing through texts.',
-    c: 'Nothing beats standing here laughing face to face.',
+    pair: [4, 5],
+    a: 'Shakil, how’s daily life in the USA compared to our wild Bangladesh schedule?',
+    b: 'Way calmer and more predictable — though I miss the chaotic street tea and long talks.',
+    c: 'Good thing tech keeps us on calls even when time zones try to fight us!',
   },
   {
-    a: 'Who’s up for another round of hot cha and singara in a few minutes?',
-    b: 'Don’t even ask twice — you save the bench and I’ll grab the cups!',
-    c: 'Deal! Make mine extra strong.',
+    a: 'Remember standing in the campus corridor in Bangladesh right before viva exams?',
+    b: 'Half panic, half cracking jokes — and somehow we all still look back smiling!',
+    c: 'Honestly the most fun years of our lives.',
   },
   {
-    a: 'Still can’t believe all ten of us made it to Chemnitz together.',
-    b: 'From uni canteen jokes to European squares — wild timeline, bro!',
-    c: 'Definitely taking a hundred photos before sunset.',
+    a: 'Weird how life in the USA feels so quiet compared to Dhaka traffic and horns.',
+    b: 'Right? We complained about the noise back then, and now we kind of miss it!',
+    c: 'Nothing matches spontaneous evening adda with friends in Bangladesh.',
+  },
+  {
+    a: 'Rainy evenings in Bangladesh, hot singara, and roadside cha — unbeatable combo.',
+    b: 'Stop, you’re making me nostalgic right here in the middle of Chemnitz!',
+    c: 'Next time we’re all in Bangladesh together, Mizan’s buying round one!',
+  },
+  {
+    a: 'Even spread across Bangladesh, the USA, and Chemnitz, the vibe feels unchanged.',
+    b: 'Ten minutes together and it’s literally like we never left uni campus!',
+    c: 'That’s how you know it’s a real lifelong crew.',
+  },
+  {
+    a: 'Who’s up for another round of hot cha and more Bangladesh throwbacks?',
+    b: 'Don’t even ask twice — ask Anas to drop his favorite Siam story next!',
+    c: 'Deal! Aurpy, get your camera ready for the group laugh.',
   },
 ];
 
@@ -533,18 +730,23 @@ const GROUP_PARTITIONS: number[][] = [
 ];
 
 const GROUP_CHIME_INS: string[] = [
-  'Haha honestly same — best Chemnitz afternoon ever!',
-  'Wait, save me a singara before you guys finish them all!',
-  'Facts! Someone tell Siam to come over and hear this!',
-  'I swear this crew turns every square into our uni canteen!',
-  'Ten out of ten vibes — nobody look at flight tickets yet!',
+  'Haha honestly same — nothing beats our Bangladesh uni days!',
+  'Wait, ask Anas to spill one more classic Siam story!',
+  'Aurpy is definitely turning this moment into a Snapchat streak!',
+  'And yes, Sooha already checked if we all ate lunch today!',
+  'Tell Mizan to cover the next round of singara when we visit Bangladesh!',
+  'USA streets are quiet, but this crew brings full Dhaka noise anywhere!',
+  'Mahi, please stay online long enough to hear the end of this story!',
+  'Shakil and Jobayer better actually commit to their next weekend outing!',
 ];
 
 const GROUP_WELCOME_SIAM: string[] = [
-  'Siam! Step right in, bro — we just saved you a spot in the circle!',
-  'Hey Siam, come join! We were literally just talking about uni days!',
-  'Slide in, Siam! Perfect timing — we need your vote on this!',
-  'Make room for the Chemnitz tour guide! Glad you joined us, bro!',
+  'Siam! Step right in, bro — we saved you a spot in the circle!',
+  'Hey Siam, how are you feeling abroad? We were just comparing USA and Bangladesh life!',
+  'Slide in, Siam! Anas was literally about to share one of your uni stories!',
+  'Make room for the Chemnitz host! Aurpy, get Siam in the Snap!',
+  'Glad you joined us, Siam! Tell us honestly — what do you miss most about Bangladesh?',
+  'Perfect timing, Siam! Grab a spot before Mahi disappears to check her phone!',
 ];
 
 const GROUP_CHEER_TOASTS: Array<{ name: string; text: string }> = [

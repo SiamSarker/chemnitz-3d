@@ -1299,7 +1299,100 @@ body,
   color: #ffffff;
 }
 
+/* Theaterplatz Crew Bio Popover */
+.reunion-btn-crew.active {
+  background: rgba(245, 197, 24, 0.22);
+  border-color: rgba(245, 197, 24, 0.55);
+  color: #fde68a;
+}
+
+.hud-crew-popover {
+  pointer-events: auto;
+  width: min(560px, calc(100vw - 28px));
+  max-height: 54vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(12, 18, 28, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 197, 24, 0.45) transparent;
+}
+
+.hud-crew-popover::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hud-crew-popover::-webkit-scrollbar-thumb {
+  background: rgba(245, 197, 24, 0.45);
+  border-radius: 999px;
+}
+
+.crew-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.crew-popover-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+}
+
+.crew-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.crew-bio-card {
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.crew-bio-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.crew-bio-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f5c518;
+}
+
+.crew-bio-loc {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  white-space: nowrap;
+}
+
+.crew-bio-fact {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.38;
+  color: #e2e8f0;
+}
+
 @media (max-width: 960px) {
+  .crew-popover-grid {
+    grid-template-columns: 1fr;
+  }
   .hud-topleft-stack {
     width: 204px;
   }
