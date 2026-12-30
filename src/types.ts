@@ -4,7 +4,7 @@ export type GameState = 'TITLE' | 'RUSH' | 'FINISHED' | 'FREEROAM';
 export type TimePreset = 'golden' | 'day' | 'night';
 export type SquadAction = 'joke' | 'feuer' | 'cheers' | 'beckon';
 export type ReunionFormation = 'roam' | 'cafe' | 'photo';
-export type ReunionAction = 'cycle-formation' | 'wave' | 'banter' | 'photo-mode';
+export type ReunionAction = 'cycle-formation' | 'wave' | 'banter' | 'photo-mode' | 'recall';
 export type QuickTravelTarget = 'home' | 'campus-circle' | 'theaterplatz';
 
 export interface AABB {
@@ -174,6 +174,8 @@ export interface ReunionAPI {
   cycleFormation(onSpeak: (name: string, text: string) => void): ReunionFormation;
   setFormation(f: ReunionFormation, onSpeak?: (name: string, text: string) => void): void;
   triggerAction(action: 'wave' | 'banter', onSpeak: (name: string, text: string) => void): void;
+  recallAll(onSpeak?: (name: string, text: string) => void): void;
+  getStreetNames(): string[];
   getInteractable(playerPos: THREE.Vector3): Interactable | null;
   update(
     dt: number,
@@ -215,5 +217,7 @@ export interface SquadAPI {
   ): void;
   getInteractable(playerPos: THREE.Vector3, sittingInCircle: boolean): Interactable | null;
   triggerAction(action: SquadAction, onSpeak: (name: string, text: string) => void): void;
+  recallAll(onSpeak?: (name: string, text: string) => void): void;
+  getStreetNames(): string[];
   reset(): void;
 }

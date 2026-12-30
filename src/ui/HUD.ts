@@ -8,6 +8,7 @@ import type {
   TimePreset,
 } from '../types';
 import { REUNION_CREW_BIOS } from '../world/TheaterplatzFriends';
+import { CAMPUS_SQUAD_BIOS } from '../world/CampusSquad';
 
 export interface HUDRuntimeState {
   timePreset: TimePreset;
@@ -20,6 +21,8 @@ export interface HUDRuntimeState {
   reunionFormation: ReunionFormation;
   photoMode: boolean;
   activeLocation: QuickTravelTarget;
+  squadStreetCount: number;
+  reunionStreetCount: number;
 }
 
 const FORMATION_LABELS: Record<ReunionFormation, string> = {
@@ -100,8 +103,15 @@ export class HUD {
   private travelBarEl!: HTMLElement;
   private travelButtons!: NodeListOf<HTMLButtonElement>;
   private squadBarEl!: HTMLElement;
+  private squadBeckonBtn!: HTMLButtonElement;
+  private squadBeckonLabel!: HTMLElement;
+  private btnSquadCrew!: HTMLButtonElement;
+  private btnSquadCrewClose!: HTMLButtonElement;
+  private squadPopoverEl!: HTMLElement;
   private reunionBarEl!: HTMLElement;
   private reunionFormationLabel!: HTMLElement;
+  private reunionRecallBtn!: HTMLButtonElement;
+  private reunionRecallLabel!: HTMLElement;
   private btnCrew!: HTMLButtonElement;
   private btnCrewClose!: HTMLButtonElement;
   private crewPopoverEl!: HTMLElement;
@@ -130,6 +140,7 @@ export class HUD {
   private inPhotoMode = false;
   private helpOpen = false;
   private crewOpen = false;
+  private squadCrewOpen = false;
 
   constructor(root: HTMLElement, callbacks: HUDCallbacks) {
     this.root = root;
@@ -304,8 +315,30 @@ export class HUD {
               </button>
               <button type="button" class="squad-btn" data-squad-action="beckon">
                 <kbd class="squad-key">4</kbd>
-                <span class="squad-label">Call Over</span>
+                <span class="squad-label" data-el="squad-beckon-label">Call Over</span>
               </button>
+              <button type="button" class="squad-btn squad-btn-crew" data-action="toggle-squad-crew" aria-expanded="false">
+                <span class="squad-label">Squad</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="hud-crew-popover hidden" data-el="squad-popover" role="dialog" aria-label="Campus Squad bios">
+            <div class="crew-popover-header">
+              <span class="crew-popover-title">CAMPUS SQUAD • CHEMNITZ, NUREMBERG &amp; DHAKA</span>
+              <button type="button" class="help-popover-close" data-action="close-squad-crew" aria-label="Close squad bios">&times;</button>
+            </div>
+            <div class="crew-popover-grid">
+              ${CAMPUS_SQUAD_BIOS.map(
+                (entry) => `
+                <div class="crew-bio-card">
+                  <div class="crew-bio-top">
+                    <span class="crew-bio-name">${entry.name}</span>
+                    <span class="crew-bio-loc">${entry.location}</span>
+                  </div>
+                  <p class="crew-bio-fact">${entry.fact}</p>
+                </div>`
+              ).join('')}
             </div>
           </div>
 
@@ -327,6 +360,9 @@ export class HUD {
               <button type="button" class="reunion-btn reunion-btn-photo" data-reunion-action="photo-mode">
                 <kbd class="reunion-key">P</kbd>
                 <span class="reunion-label">Photo Mode</span>
+              </button>
+              <button type="button" class="reunion-btn reunion-btn-recall hidden" data-reunion-action="recall">
+                <span class="reunion-label" data-el="reunion-recall-label">Recall</span>
               </button>
               <button type="button" class="reunion-btn reunion-btn-crew" data-action="toggle-crew" aria-expanded="false">
                 <span class="reunion-label">Crew</span>
@@ -461,8 +497,15 @@ export class HUD {
     this.travelBarEl = q('[data-el="travel-bar"]');
     this.travelButtons = this.root.querySelectorAll<HTMLButtonElement>('[data-travel-target]');
     this.squadBarEl = q('[data-el="squad-bar"]');
+    this.squadBeckonBtn = q<HTMLButtonElement>('[data-squad-action="beckon"]');
+    this.squadBeckonLabel = q('[data-el="squad-beckon-label"]');
+    this.btnSquadCrew = q<HTMLButtonElement>('[data-action="toggle-squad-crew"]');
+    this.btnSquadCrewClose = q<HTMLButtonElement>('[data-action="close-squad-crew"]');
+    this.squadPopoverEl = q('[data-el="squad-popover"]');
     this.reunionBarEl = q('[data-el="reunion-bar"]');
     this.reunionFormationLabel = q('[data-el="reunion-formation-label"]');
+    this.reunionRecallBtn = q<HTMLButtonElement>('[data-reunion-action="recall"]');
+    this.reunionRecallLabel = q('[data-el="reunion-recall-label"]');
     this.btnCrew = q<HTMLButtonElement>('[data-action="toggle-crew"]');
     this.btnCrewClose = q<HTMLButtonElement>('[data-action="close-crew"]');
     this.crewPopoverEl = q('[data-el="crew-popover"]');
@@ -516,6 +559,14 @@ export class HUD {
     this.btnCrewClose.addEventListener('click', () => {
       this.setCrewOpen(false);
     });
+    this.btnSquadCrew.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setSquadCrewOpen(!this.squadCrewOpen);
+      this.btnSquadCrew.blur();
+    });
+    this.btnSquadCrewClose.addEventListener('click', () => {
+      this.setSquadCrewOpen(false);
+    });
     this.promptEl.addEventListener('click', () => {
       this.callbacks.onInteract?.();
     });
@@ -527,6 +578,13 @@ export class HUD {
       }
       if (this.crewOpen && !this.crewPopoverEl.contains(target) && !this.btnCrew.contains(target)) {
         this.setCrewOpen(false);
+      }
+      if (
+        this.squadCrewOpen &&
+        !this.squadPopoverEl.contains(target) &&
+        !this.btnSquadCrew.contains(target)
+      ) {
+        this.setSquadCrewOpen(false);
       }
     });
     this.travelButtons.forEach((btn) => {
@@ -554,6 +612,7 @@ export class HUD {
           | 'wave'
           | 'banter'
           | 'photo-mode'
+          | 'recall'
           | undefined;
         if (action) {
           this.callbacks.onReunionAction(action);
@@ -592,6 +651,13 @@ export class HUD {
     this.crewPopoverEl.classList.toggle('hidden', !open);
     this.btnCrew.classList.toggle('active', open);
     this.btnCrew.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  private setSquadCrewOpen(open: boolean): void {
+    this.squadCrewOpen = open;
+    this.squadPopoverEl.classList.toggle('hidden', !open);
+    this.btnSquadCrew.classList.toggle('active', open);
+    this.btnSquadCrew.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   public toggleHelp(): void {
@@ -657,6 +723,7 @@ export class HUD {
       if (snapshot.state !== 'RUSH' && snapshot.state !== 'FREEROAM') {
         this.setHelpOpen(false);
         this.setCrewOpen(false);
+        this.setSquadCrewOpen(false);
       }
       this.titleOverlay.classList.toggle('hidden', snapshot.state !== 'TITLE');
       this.gameHud.classList.toggle(
@@ -752,6 +819,9 @@ export class HUD {
     if ((state.photoMode || !state.inTheaterplatz) && this.crewOpen) {
       this.setCrewOpen(false);
     }
+    if ((state.photoMode || !state.inSquadCircle) && this.squadCrewOpen) {
+      this.setSquadCrewOpen(false);
+    }
     this.inPhotoMode = state.photoMode;
     this.gameHud.classList.toggle('photo-mode', state.photoMode);
     this.photoToolbarEl.classList.toggle('hidden', !state.photoMode);
@@ -764,10 +834,20 @@ export class HUD {
 
     // Squad Hangout Action Bar (only visible inside the campfire circle & not in photo mode)
     this.squadBarEl.classList.toggle('hidden', !state.inSquadCircle || state.photoMode);
+    const hasSquadStreet = state.squadStreetCount > 0;
+    this.squadBeckonBtn.classList.toggle('squad-btn-recall', hasSquadStreet);
+    this.squadBeckonLabel.textContent = hasSquadStreet
+      ? `Recall (${state.squadStreetCount})`
+      : 'Call Over';
 
     // Theaterplatz Reunion Action Bar (only visible in Theaterplatz & not in photo mode)
     this.reunionBarEl.classList.toggle('hidden', !state.inTheaterplatz || state.photoMode);
     this.reunionFormationLabel.textContent = FORMATION_LABELS[state.reunionFormation];
+    const hasReunionStreet = state.reunionStreetCount > 0;
+    this.reunionRecallBtn.classList.toggle('hidden', !hasReunionStreet);
+    if (hasReunionStreet) {
+      this.reunionRecallLabel.textContent = `Recall (${state.reunionStreetCount})`;
+    }
 
     // Contextual [E] interaction prompt
     if (state.prompt) {

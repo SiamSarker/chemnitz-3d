@@ -1306,11 +1306,21 @@ body,
   color: #ffffff;
 }
 
-/* Theaterplatz Crew Bio Popover */
-.reunion-btn-crew.active {
+/* Theaterplatz Crew & Campus Squad Bio Popovers + Recall Pills */
+.reunion-btn-crew.active,
+.squad-btn-crew.active,
+.reunion-btn-recall,
+.squad-btn-recall {
   background: rgba(245, 197, 24, 0.22);
-  border-color: rgba(245, 197, 24, 0.55);
+  border-color: rgba(245, 197, 24, 0.65);
   color: #fde68a;
+}
+
+.reunion-btn-recall:hover,
+.squad-btn-recall:hover {
+  background: rgba(245, 197, 24, 0.34);
+  border-color: rgba(253, 224, 71, 0.9);
+  color: #fef9c3;
 }
 
 .hud-crew-popover {
@@ -1394,6 +1404,26 @@ body,
   font-size: 11px;
   line-height: 1.38;
   color: #e2e8f0;
+}
+
+/* Prevent top-right controls from colliding with top-center coffee pill on iPad landscape (1024px) */
+@media (max-width: 1180px) and (min-width: 641px) {
+  .hud-controls {
+    gap: 4px;
+  }
+  .ctrl-key {
+    display: none;
+  }
+  .ctrl-btn {
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+  .hud-center-row {
+    gap: 6px;
+  }
+  .timer-value {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 960px) {

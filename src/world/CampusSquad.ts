@@ -10,7 +10,60 @@ import type {
 } from '../types';
 import { createNameBadgeTexture } from '../utils/textures';
 
-type FriendState = 'seated' | 'walking_out' | 'mingling' | 'walking_back';
+type FriendState = 'seated' | 'walking_out' | 'mingling' | 'walking_back' | 'street_roam';
+
+export interface SquadBioEntry {
+  name: string;
+  location: string;
+  fact: string;
+}
+
+export const CAMPUS_SQUAD_BIOS: SquadBioEntry[] = [
+  {
+    name: 'Siam',
+    location: 'Chemnitz • TU Chemnitz',
+    fact: 'B.Sc. CSE (UIU Dhaka), ex-Backend Engineer at Bit Mascot (3.5 yrs), now M.Sc. Automotive Software Engineering at TU Chemnitz — 5th floor, no elevator! Cinephile, batch-cooker, and DaF A1 survivor.',
+  },
+  {
+    name: 'Foyez',
+    location: 'Chemnitz • Flatmate & TUC ASE',
+    fact: 'Known as Emam in real life — Siam’s flatmate at Dr.-Salvador-Allende-Str. 4 and classmate in the exact same ASE subjects. Famously logical: delivers calm, step-by-step serious explanations for literally everything.',
+  },
+  {
+    name: 'Jami',
+    location: 'Remote Master’s • Abroad Hustle',
+    fact: 'Applied to Italy together with Siam (visa didn’t come through) and couldn’t make Germany either — now targeting a new country while doing his Master’s remotely. Moving past a recent breakup with the squad firmly in his corner.',
+  },
+  {
+    name: 'Mehedi',
+    location: 'Dhaka • Bit Mascot',
+    fact: 'Software engineer at Bit Mascot (Siam’s old company) working alongside Masud. Has been planning to get married for a while now — still waiting on the big day while keeping everyone laughing.',
+  },
+  {
+    name: 'Sunny',
+    location: 'Nuremberg • Germany',
+    fact: 'High-energy friend from Nuremberg who brings campfire hype, checks in warmly on everyone’s spirits, and proudly knows 4 words of German: Feuer, Döner, Mahlzeit, and Feuerwehr.',
+  },
+  {
+    name: 'Masud',
+    location: 'Dhaka • Bit Mascot',
+    fact: 'Works alongside Mehedi at Bit Mascot and recently got married. Carries heavy days quietly sometimes — and the whole squad always makes sure he knows he’s backed up and never alone.',
+  },
+];
+
+interface StreetRoute {
+  x: number;
+  minZ: number;
+  maxZ: number;
+  y: number;
+  label: string;
+}
+
+const SQUAD_STREET_ROUTES: StreetRoute[] = [
+  { x: 10.2, minZ: -66, maxZ: -20, y: 0.16, label: 'ALDI & Allende-Str. sidewalk' },
+  { x: -10.2, minZ: -148, maxZ: -90, y: 0.16, label: 'Kiosk boulevard sidewalk' },
+  { x: -10.4, minZ: -238, maxZ: -184, y: 0.16, label: 'Der Nischel & Roter Turm sidewalk' },
+];
 
 interface FriendProfile {
   name: string;
@@ -24,6 +77,7 @@ interface FriendProfile {
   lines: string[];
   walkOverLines: string[];
   personalJokes: string[];
+  streetLines: string[];
 }
 
 interface SkitLine {
@@ -61,6 +115,11 @@ interface FriendEntity {
   lineCursor: number;
   walkLineCursor: number;
   personalJokeCursor: number;
+  streetLineCursor: number;
+  streetRouteIndex: number;
+  streetDir: 1 | -1;
+  streetPauseTimer: number;
+  streetGreetCooldown: number;
 }
 
 const FIREPIT_SAFE_RADIUS = 1.55;
@@ -86,19 +145,23 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x3f232c,
     style: 'hoodie_glasses',
     lines: [
-      "Don't put your lecture notes near the Feuer — unless you want to pass with glowing grades!",
-      'Bro, I checked my exam slides near this Lagerfeuer and now every chapter looks lit.',
-      "My German textbook says 'Feuer' means fire, so naturally my GPA is currently smokin'.",
-      "Why did I bring glasses to a campfire? To see the 'Feuer-details' in 4K, obviously.",
-      "Just told the landlord it's not a bonfire, it's an extra-warm TU Chemnitz study lamp.",
+      'Logically speaking, Siam: Step 1, 5th floor with no elevator builds leg muscle. Step 2, Feuer provides radiant heat. Conclusion: we stay seated.',
+      'Statistically, since we take the exact same TU Chemnitz ASE subjects, studying the same slides raises our exam probability by 42.7%.',
+      "My German textbook confirms 'Feuer' means fire. Therefore putting lecture notes too close causes irreversible thermal data loss.",
+      'I am Emam on paper and Foyez in the squad. Either way, if there is a claim, I will provide a three-point logical proof.',
+      'Notice the geometry of this Lagerfeuer circle: optimal heat distribution, minimum wind exposure, maximum DaF A1 comfort.',
     ],
     walkOverLines: [
-      "Yo Siam! Come closer to the Feuer — my hands were moving at 'snail' speed back there!",
-      'Siam bro! Pull up a bench before Masud tries to explain German grammar again.',
+      'Yo Siam! Logically speaking, walking closer increases audibility by 60% and warmth by 12%. Pull up a bench.',
+      'Siam bro, your timing is optimal. I was just about to explain Mehedi’s wedding timeline using a flowchart.',
     ],
     personalJokes: [
-      'Siam, your glasses are fogging up — is it the Feuer or that huge brain energy?',
-      'Bro, you biked all the way here? Respect. Even the C11 tram took a coffee break.',
+      'Siam, empirical data shows you watch two movies and suddenly call batch cooking "cinema." I respect the consistency.',
+      'Flatmate update: the stairwell to 5. OG links still has no elevator. Current workaround remains patience and calves.',
+    ],
+    streetLines: [
+      'Mahlzeit Siam! Running a quick logical grocery check by ALDI — Brezel unit cost per calorie is unbeaten.',
+      'Statistically, bumping into your flatmate on Dr.-Salvador-Allende-Str. was bound to happen. Walking back to campus shortly!',
     ],
   },
   {
@@ -111,19 +174,23 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x2f3b26,
     style: 'bomber_beanie',
     lines: [
+      "Italy visa said nein, Germany said wait, and yeah the breakup stung — still here doing my Master's remotely and aiming for the next flight. Appreciate you guys.",
       "Bro, the prof said 'mach schnell!' so I ran fast... turns out I heard 'snail' and walked slower.",
       "Why is the Chemnitz tram called C11? Because when it's 'schnell', it's still faster than a snail!",
-      'This olive bomber is rated for Saxony winter AND maximum Feuer-toasting efficiency.',
-      "Got a Feuerzeug? Wait no, we're literally sitting next to a giant Feuer, bro.",
-      'Mehedi just whispered "schnell" to a roasted marshmallow and somehow it still burned.',
+      'Applying to Italy together with Siam feels like a whole chapter ago — next time I get a boarding pass, first coffee is on me!',
+      'Remote Master’s keeps me busy while I line up the next country. Honestly, sitting with this Feuer crew resets my whole head.',
     ],
     walkOverLines: [
-      'Ey Siam! Mach schnell — wait, not snail speed, normal bro speed! Come sit!',
-      'What a legend showing up on time. Unlike my motivation during 8 AM lectures.',
+      'Ey Siam! Mach schnell — wait, not snail speed, normal bro speed! Come sit, tell me how Chemnitz is treating you!',
+      'Legend showing up right on cue! Italy didn’t work out for me yet, so I’m living vicariously through your German tram stories.',
     ],
     personalJokes: [
-      'Siam, quick question: is "snail" the German word for Monday morning lectures? Asking for a friend.',
-      'Nice jacket bro! Looks warmer than my beanie when the Erzgebirge wind hits.',
+      'Siam, quick question: is "snail" the German word for Monday morning lectures or visa processing times? Asking for a friend.',
+      'Real talk bro — thanks for keeping a bench here for me even while I’m studying remotely. Means a lot after this year.',
+    ],
+    streetLines: [
+      'Ey Siam! Testing out Chemnitz streets like I’ll walk them in person soon — next country application is already cooking!',
+      'Na, bro? Going snail-speed past the boulevard just to soak it in. Appreciate you checking in on me after everything.',
     ],
   },
   {
@@ -136,19 +203,23 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x4b3621,
     style: 'sweater_wavy',
     lines: [
-      "Feierabend mood! Who cares about the slide deck when there's Feuer & Chill?",
-      'I put a mustard sweater on so I match the campfire embers. Pure Chemnitz drip.',
-      'The prof wanted my code to run schnell — I told him my laptop identifies as a snail.',
-      'One minute of sitting by this Feuer deletes three hours of compiler errors. Science!',
-      "Wait, if you toast bread at the Mensa it's breakfast. Out here? Gourmet Lagerfeuer-Brot.",
+      'Masud beat me to the wedding stage AND still merges PRs faster — my marriage plan is officially stuck in code review!',
+      'Remember Bit Mascot Friday deployments, Siam? Honestly Chemnitz winters have nothing on production hotfixes at 6 PM.',
+      "Feierabend mood! Who cares about jira tickets when there's Feuer & Chill?",
+      'I’ve been planning my wedding for a while now... at this point Foyez is calculating the statistical ETA.',
+      'The prof wanted my code to run schnell — I told him my backend identifies as a thoughtful snail.',
     ],
     walkOverLines: [
-      'Siam! Best seat in the whole campus meadow is open — right across from my mustard drip!',
-      'Bro, tell me you brought coffee! My caffeine level dropped below snail velocity.',
+      'Siam! Ex-Bit Mascot reunion right here — pull up a bench across from my mustard drip!',
+      'Bro, tell me you brought coffee! My marriage planning and Bit Mascot sprints both need caffeine.',
     ],
     personalJokes: [
-      "Siam, don't blink — Jami's about to make another schnell/snail pun and we can't stop him.",
-      'Honestly bro, this circle has better Wi-Fi vibes than the whole library.',
+      'Remember debugging Bit Mascot APIs together, Siam? Now look at you conquering Germany and ASE exams!',
+      'Keep checking on Masud with me, okay? Good days or quiet days, he always lights up when the whole squad gathers.',
+    ],
+    streetLines: [
+      'Yo Siam! Taking a stroll off the Bit Mascot clock — checking if Chemnitz sells wedding planners next to the coffee!',
+      'Mahlzeit bro! Masud and I still laugh about your old Dhaka commits. Catch me back at the Feuer circle soon!',
     ],
   },
   {
@@ -161,19 +232,23 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x334155,
     style: 'puffer_collar',
     lines: [
+      'Hey Masud, heavy week or good week, you pull up a bench here anytime — zero judgment, maximum Feuer!',
+      'Jami bro, next visa approval is going to hit like a movie climax! Keep grinding that remote Master’s!',
+      "I rode up from Nuremberg officially fluent in German: 'Feuer', 'Döner', 'Mahlzeit', and 'Feuerwehr!'",
       "Easy guys, one more log on this Lagerfeuer and TU Chemnitz will send the Feuerwehr!",
-      "I'm officially fluent in German now: Feuer, Döner, Mahlzeit, and 'entschuldigung'.",
-      "Wait, why does everyone laugh when I say 'schnell'? I really like escargot-level speed!",
-      'Pro tip: if your hands freeze, just point them at the Feuer and shout "WARM BITTE!"',
-      'Foyez tried to warm his backpack earlier. Good news: his textbook is now extra-crispy.',
+      'Foyez tried to logically optimize roasting a marshmallow. Good news: it is now scientifically extra-crispy.',
     ],
     walkOverLines: [
-      'Mahlzeit Siam! Come warm up before I accidentally summon the Feuerwehr!',
-      'Bro! Great timing — I was just explaining my elite 4-word German vocabulary.',
+      'Mahlzeit Siam! Came up from Nuremberg to warm up before I accidentally summon the Feuerwehr!',
+      'Bro! Great timing — we were just hyping Jami up and making sure Masud knows we’ve always got his back.',
     ],
     personalJokes: [
       'Siam, rate my German: "Feuer gut, Döner super, Professor zu schnell!" Solid 1.0, right?',
-      'Easy bro, if the sparks fly too high we just blame Masud’s spicy jokes.',
+      'Love seeing the Bit Mascot crew, the Chemnitz flatmates, and Jami all sharing one warm fire. Pure gold.',
+    ],
+    streetLines: [
+      'Mahlzeit Siam! Scouting Chemnitz like a proud Nuremberg tourist — know where the best Döner is?',
+      'Alles gut, bro? Just stretching my legs before heading back to guard the Lagerfeuer!',
     ],
   },
   {
@@ -186,19 +261,23 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x1e3a8a,
     style: 'hoodie_scarf',
     lines: [
-      "Sunny said he's fluent in German because he knows 'Feuer', 'Döner', and 'Mahlzeit'!",
-      'Red scarf, blue hoodie, orange Feuer — I am basically a walking Chemnitz sunset.',
-      'We tried to walk from ALDI back here schnell, then we spotted warm pastries and went full snail.',
-      'Honestly, "Feuer & Chill" should be a mandatory 5-credit seminar at Hörsaalgebäude.',
-      'If someone asks where we are, just say "following the smoke signal and loud laughter."',
+      'Some days feel heavier than others, bro, so sitting around this Feuer with you guys genuinely helps me breathe.',
+      'Recently got married and still holding it down at Bit Mascot with Mehedi — life’s been a wild mix of joy and quiet battles.',
+      'Thanks for never making me pretend everything is fine, guys. Just showing up here feels lighter.',
+      'Mehedi jokes his wedding is in code review — honestly bro, take your time and enjoy every minute of it!',
+      'Red scarf, blue hoodie, orange Feuer — Bit Mascot alumni drip straight from Dhaka to Chemnitz.',
     ],
     walkOverLines: [
-      'Ayooo Siam! Come join the squad — the Feuer is peak cozy right now!',
-      'Siam bro, slide over! I saved the prime storytelling angle for you.',
+      'Ayooo Siam! Seriously good to see you, bro — some weeks hit hard, and hanging with the squad always lifts me up.',
+      'Siam bro, slide over! Mehedi and I were just talking about how much we miss working with you at Bit Mascot.',
     ],
     personalJokes: [
-      'Siam, your entrance was straight-up cinematic. Did the sky turn golden just for you?',
-      'Bro, stay alert — Sunny is 3 seconds away from asking if "Feuerzeug" means "fire toy."',
+      'Appreciate you building a cozy spot like this, Siam. Even on low days, seeing us together actually means a lot.',
+      'Bro, stay alert — Foyez is 3 seconds away from logically analyzing my married life and Sunny’s German!',
+    ],
+    streetLines: [
+      'Hey Siam! Going for a calm walk to clear my head — honestly Chemnitz air feels peaceful today.',
+      'Na, bro? Always good bumping into you. Let’s grab a quiet seat by the Feuer in a bit!',
     ],
   },
 ];
@@ -229,7 +308,43 @@ const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
     },
     {
       friendIndex: 0,
-      text: "Maybe 'Feuerwehr!' right after you throw another branch in this pit!",
+      text: "Logically speaking, 'Feuerwehr!' should be your fifth word after adding another branch.",
+    },
+  ],
+  [
+    {
+      friendIndex: 0,
+      text: 'I ran a logical analysis on Mehedi’s wedding timeline and Bit Mascot sprint backlog.',
+    },
+    {
+      friendIndex: 2,
+      text: 'Whoa, easy professor! Did I get an ETA or just another code review comment?',
+    },
+    {
+      friendIndex: 0,
+      text: 'Conclusion: pending approval. Meanwhile Masud deployed his wedding to production smoothly.',
+    },
+    {
+      friendIndex: 4,
+      text: 'Haha zero rollback errors so far — sending all my luck to Mehedi next!',
+    },
+  ],
+  [
+    {
+      friendIndex: 3,
+      text: 'Hey Jami and Masud — real check-in: no need to act tough around this fire. We’ve got your backs always.',
+    },
+    {
+      friendIndex: 1,
+      text: 'Means a ton, bro. Breakup and visa delays were rough, but the remote Master’s is moving and next country is coming.',
+    },
+    {
+      friendIndex: 4,
+      text: 'Same here, guys. Some days hit heavier than others, and knowing this crew is here genuinely keeps me going.',
+    },
+    {
+      friendIndex: 0,
+      text: 'Mathematically verified: shared burdens divide by five; shared warmth multiplies around a Feuer.',
     },
   ],
   [
@@ -243,7 +358,7 @@ const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
     },
     {
       friendIndex: 0,
-      text: "Fair point. Still, I like being prepared for tiny emergencies!",
+      text: "Logically valid observation. Still, redundancy is sound engineering practice!",
     },
   ],
   [
@@ -264,15 +379,15 @@ const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
 
 const FEUER_REACTIONS: Array<{ friendIndex: number; text: string }> = [
   { friendIndex: 3, text: 'FEUER FREI!! Someone alert the Chemnitz Feuerwehr!' },
-  { friendIndex: 0, text: 'WHOA — Lagerfeuer Level 9000! My glasses are reflecting a whole sun!' },
-  { friendIndex: 2, text: 'YESSS!! Instant Feierabend energy! Toast everything!' },
-  { friendIndex: 4, text: 'FEUER FREI!! Best bonfire east of the Mensa!' },
+  { friendIndex: 0, text: 'Thermodynamic output increased significantly. My glasses are reflecting a small sun.' },
+  { friendIndex: 2, text: 'YESSS!! Instant Feierabend energy! Better than a Friday Bit Mascot deploy!' },
+  { friendIndex: 4, text: 'FEUER FREI!! Warmest spot east of the Mensa — feels good right here!' },
 ];
 
 const CHEERS_TOASTS: Array<{ friendIndex: number; text: string }> = [
-  { friendIndex: 4, text: 'PROST & CHEERS SQUAD!! To Chemnitz, warm Feuer, and zero 8 AMs!' },
-  { friendIndex: 1, text: 'CHEERS!! May our exams be easy and our Wi-Fi finally beat a snail!' },
-  { friendIndex: 2, text: 'TO THE SQUAD!! Feuer & Chill forever — Mahlzeit everyone!' },
+  { friendIndex: 4, text: 'CHEERS SQUAD!! To good days, heavy days we get through together, and warm Feuer!' },
+  { friendIndex: 1, text: 'CHEERS!! To next visa approvals, fresh starts, and Wi-Fi finally beating a snail!' },
+  { friendIndex: 2, text: 'TO BIT MASCOT ALUMNI, 5TH-FLOOR STAIRS & FUTURE WEDDINGS!! Mahlzeit everyone!' },
 ];
 
 function wrapAngle(angle: number): number {
@@ -565,10 +680,24 @@ function buildFriendEntity(profile: FriendProfile, index: number, seat: SquadSea
     lineCursor: 0,
     walkLineCursor: 0,
     personalJokeCursor: 0,
+    streetLineCursor: 0,
+    streetRouteIndex: index % SQUAD_STREET_ROUTES.length,
+    streetDir: 1,
+    streetPauseTimer: 0,
+    streetGreetCooldown: 0,
   };
 }
 
-function nextFriendLine(friend: FriendEntity, pool: 'normal' | 'walk' | 'personal'): string {
+function nextFriendLine(
+  friend: FriendEntity,
+  pool: 'normal' | 'walk' | 'personal' | 'street'
+): string {
+  if (pool === 'street') {
+    const line =
+      friend.profile.streetLines[friend.streetLineCursor % friend.profile.streetLines.length];
+    friend.streetLineCursor += 1;
+    return line;
+  }
   if (pool === 'walk') {
     const line = friend.profile.walkOverLines[friend.walkLineCursor % friend.profile.walkOverLines.length];
     friend.walkLineCursor += 1;
@@ -691,6 +820,7 @@ export function createCampusSquad(
   // Shared timers & queues (zero setTimeout leaks!)
   let ambientTimer = 4.2;
   let mingleCooldown = 12 + Math.random() * 4;
+  let streetRotationTimer = 55 + Math.random() * 20;
   let laughTimer = 0;
   let feuerCheerTimer = 0;
   let cheersTimer = 0;
@@ -709,6 +839,69 @@ export function createCampusSquad(
   const fireBurstPos = new THREE.Vector3();
   const sparkPos = new THREE.Vector3();
 
+  function sendFriendToStreet(friend: FriendEntity, routeIndex: number): void {
+    const route = SQUAD_STREET_ROUTES[routeIndex % SQUAD_STREET_ROUTES.length];
+    friend.state = 'street_roam';
+    friend.streetRouteIndex = routeIndex % SQUAD_STREET_ROUTES.length;
+    friend.streetDir = -1;
+    friend.streetPauseTimer = 0;
+    friend.streetGreetCooldown = 0;
+    friend.sitBlend = 0;
+    friend.waveTimer = 0;
+    friend.chatTurnTimer = 0;
+    const startZ = (route.minZ + route.maxZ) * 0.5 + 8;
+    friend.group.position.set(route.x, route.y, startZ);
+    friend.yaw = 0;
+    friend.group.rotation.y = friend.yaw;
+    friend.charGroup.position.set(0, 0, 0);
+    friend.nameBadge.position.set(0, STAND_BADGE_Y, 0);
+    friend.leftLegPivot.rotation.set(0, 0, 0);
+    friend.rightLegPivot.rotation.set(0, 0, 0);
+    friend.leftKneePivot.rotation.set(0, 0, 0);
+    friend.rightKneePivot.rotation.set(0, 0, 0);
+  }
+
+  function getStreetNames(): string[] {
+    return friends.filter((f) => f.state === 'street_roam').map((f) => f.profile.name);
+  }
+
+  function recallAll(onSpeak?: (name: string, text: string) => void): void {
+    const recalled: string[] = [];
+    for (const f of friends) {
+      if (f.state !== 'street_roam') continue;
+      recalled.push(f.profile.name);
+      const dist = Math.hypot(
+        f.group.position.x - hangout.center.x,
+        f.group.position.z - hangout.center.z
+      );
+      if (dist <= 22) {
+        f.state = 'walking_back';
+        f.sitBlend = 0;
+      } else {
+        f.state = 'seated';
+        f.sitBlend = 1;
+        f.group.position.copy(f.seat.pos);
+        f.yaw = f.seat.charYaw;
+        f.group.rotation.y = f.yaw;
+        f.charGroup.position.set(0, SEATED_CHAR_Y, 0);
+        f.nameBadge.position.set(0, SEATED_BADGE_Y, 0);
+        f.leftLegPivot.rotation.set(1.48, 0, 0);
+        f.rightLegPivot.rotation.set(1.48, 0, 0);
+        f.leftKneePivot.rotation.set(-1.48, 0, 0);
+        f.rightKneePivot.rotation.set(-1.48, 0, 0);
+      }
+      f.waveTimer = 1.6;
+      f.streetPauseTimer = 0;
+    }
+    streetRotationTimer = 60 + Math.random() * 15;
+    if (recalled.length > 0 && onSpeak) {
+      onSpeak(
+        'Campus Squad',
+        `${recalled.join(' & ')} walked back from Chemnitz street to join the Feuer circle!`
+      );
+    }
+  }
+
   function speakFrom(
     friendIndex: number,
     text: string,
@@ -721,9 +914,13 @@ export function createCampusSquad(
     onSpeak(friend.profile.name, text);
   }
 
+  function getPresentFriends(): FriendEntity[] {
+    return friends.filter((f) => f.state !== 'street_roam');
+  }
+
   function hasActiveWalker(): FriendEntity | null {
     for (const f of friends) {
-      if (f.state !== 'seated') return f;
+      if (f.state !== 'seated' && f.state !== 'street_roam') return f;
     }
     return null;
   }
@@ -747,6 +944,10 @@ export function createCampusSquad(
     playerPos: THREE.Vector3,
     onSpeak: (name: string, text: string) => void
   ): void {
+    if (getStreetNames().length > 0) {
+      recallAll(onSpeak);
+      return;
+    }
     const existing = hasActiveWalker();
     if (existing) {
       if (existing.state === 'mingling') {
@@ -761,7 +962,8 @@ export function createCampusSquad(
       return;
     }
 
-    const pick = friends[Math.floor(Math.random() * friends.length)];
+    const present = getPresentFriends();
+    const pick = present[Math.floor(Math.random() * present.length)];
     if (!pick) return;
     startFriendWalkOver(pick, playerPos, true, onSpeak);
   }
@@ -783,14 +985,20 @@ export function createCampusSquad(
       const skit = COMEDY_SKITS[skitCursor % COMEDY_SKITS.length];
       skitCursor += 1;
 
-      if (skit.length > 0) {
-        speakFrom(skit[0].friendIndex, skit[0].text, onSpeak);
-        for (let i = 1; i < skit.length; i++) {
+      const availableLines = skit.filter((entry) => friends[entry.friendIndex]?.state !== 'street_roam');
+      if (availableLines.length > 0) {
+        speakFrom(availableLines[0].friendIndex, availableLines[0].text, onSpeak);
+        for (let i = 1; i < availableLines.length; i++) {
           skitQueue.push({
-            friendIndex: skit[i].friendIndex,
-            text: skit[i].text,
+            friendIndex: availableLines[i].friendIndex,
+            text: availableLines[i].text,
             delay: SKIT_LINE_SPACING,
           });
+        }
+      } else {
+        const present = getPresentFriends();
+        if (present.length > 0) {
+          speakFrom(present[0].index, nextFriendLine(present[0], 'normal'), onSpeak);
         }
       }
 
@@ -811,7 +1019,13 @@ export function createCampusSquad(
 
       const line = FEUER_REACTIONS[feuerCursor % FEUER_REACTIONS.length];
       feuerCursor += 1;
-      speakFrom(line.friendIndex, line.text, onSpeak);
+      const targetFriend =
+        friends[line.friendIndex]?.state !== 'street_roam'
+          ? friends[line.friendIndex]
+          : getPresentFriends()[0];
+      if (targetFriend) {
+        speakFrom(targetFriend.index, line.text, onSpeak);
+      }
       ambientTimer = 7.5 + Math.random() * 2;
       return;
     }
@@ -825,7 +1039,13 @@ export function createCampusSquad(
 
       const toast = CHEERS_TOASTS[cheersCursor % CHEERS_TOASTS.length];
       cheersCursor += 1;
-      speakFrom(toast.friendIndex, toast.text, onSpeak);
+      const targetFriend =
+        friends[toast.friendIndex]?.state !== 'street_roam'
+          ? friends[toast.friendIndex]
+          : getPresentFriends()[0];
+      if (targetFriend) {
+        speakFrom(targetFriend.index, toast.text, onSpeak);
+      }
       ambientTimer = 7.5 + Math.random() * 2;
       return;
     }
@@ -881,10 +1101,10 @@ export function createCampusSquad(
     if (skitQueue.length === 0 && (playerInCircle || distPlayerToCenter <= AMBIENT_RANGE)) {
       ambientTimer -= safeDt;
       if (ambientTimer <= 0) {
-        const speakerIdx = Math.floor(Math.random() * friends.length);
-        const speaker = friends[speakerIdx];
+        const present = getPresentFriends();
+        const speaker = present[Math.floor(Math.random() * present.length)];
         if (speaker) {
-          speakFrom(speakerIdx, nextFriendLine(speaker, 'normal'), onSpeak);
+          speakFrom(speaker.index, nextFriendLine(speaker, 'normal'), onSpeak);
         }
         ambientTimer = 7 + Math.random() * 2.5;
       }
@@ -894,11 +1114,24 @@ export function createCampusSquad(
     if (distPlayerToCenter <= MINGLE_TRIGGER_DIST && !hasActiveWalker()) {
       mingleCooldown -= safeDt;
       if (mingleCooldown <= 0) {
-        const pick = friends[Math.floor(Math.random() * friends.length)];
+        const present = getPresentFriends();
+        const pick = present[Math.floor(Math.random() * present.length)];
         if (pick) {
           startFriendWalkOver(pick, playerPos, false);
         }
         mingleCooldown = 12 + Math.random() * 4;
+      }
+    }
+
+    // Natural street-excursion rotation when Siam is away from Campus Circle
+    if (distPlayerToCenter > 30 && getStreetNames().length === 0) {
+      streetRotationTimer -= safeDt;
+      if (streetRotationTimer <= 0) {
+        const pick = friends[Math.floor(Math.random() * friends.length)];
+        if (pick && pick.state === 'seated') {
+          sendFriendToStreet(pick, Math.floor(Math.random() * SQUAD_STREET_ROUTES.length));
+        }
+        streetRotationTimer = 55 + Math.random() * 20;
       }
     }
 
@@ -911,10 +1144,53 @@ export function createCampusSquad(
     for (const f of friends) {
       f.waveTimer = Math.max(0, f.waveTimer - safeDt);
       f.chatTurnTimer = Math.max(0, f.chatTurnTimer - safeDt);
+      f.streetGreetCooldown = Math.max(0, f.streetGreetCooldown - safeDt);
 
       let movingSpeed = 0;
 
-      if (f.state === 'walking_out') {
+      if (f.state === 'street_roam') {
+        const route = SQUAD_STREET_ROUTES[f.streetRouteIndex % SQUAD_STREET_ROUTES.length];
+        const distPlayer = Math.hypot(
+          playerPos.x - f.group.position.x,
+          playerPos.z - f.group.position.z
+        );
+
+        if (distPlayer <= 5.2) {
+          const facePlayerYaw = Math.atan2(
+            -(playerPos.x - f.group.position.x),
+            -(playerPos.z - f.group.position.z)
+          );
+          f.yaw = lerpAngle(f.yaw, facePlayerYaw, 1 - Math.exp(-7 * safeDt));
+          f.group.rotation.y = f.yaw;
+          f.waveTimer = Math.max(f.waveTimer, 1.2);
+          f.chatTurnTimer = Math.max(f.chatTurnTimer, 1.5);
+          if (f.streetGreetCooldown <= 0) {
+            f.streetGreetCooldown = 14.0;
+            speakFrom(f.index, nextFriendLine(f, 'street'), onSpeak);
+          }
+        } else if (f.streetPauseTimer > 0) {
+          f.streetPauseTimer -= safeDt;
+        } else {
+          const speed = 1.85;
+          f.group.position.x = THREE.MathUtils.lerp(f.group.position.x, route.x, 1 - Math.exp(-4 * safeDt));
+          f.group.position.z += f.streetDir * speed * safeDt;
+          f.group.position.y = route.y;
+          movingSpeed = speed;
+
+          if (f.group.position.z <= route.minZ) {
+            f.group.position.z = route.minZ;
+            f.streetDir = 1;
+            f.streetPauseTimer = 2.5 + Math.random() * 1.5;
+          } else if (f.group.position.z >= route.maxZ) {
+            f.group.position.z = route.maxZ;
+            f.streetDir = -1;
+            f.streetPauseTimer = 2.5 + Math.random() * 1.5;
+          }
+          const targetYaw = f.streetDir < 0 ? 0 : Math.PI;
+          f.yaw = lerpAngle(f.yaw, targetYaw, 1 - Math.exp(-7.5 * safeDt));
+          f.group.rotation.y = f.yaw;
+        }
+      } else if (f.state === 'walking_out') {
         // Keep destination gently respecting current firepit safety
         pushOutsideFirepit(f.mingleTarget, hangout.center, FIREPIT_STEER_RADIUS);
         const distToGoal = Math.hypot(
@@ -1025,12 +1301,16 @@ export function createCampusSquad(
       f.rightKneePivot.rotation.x += (targetRightKneeX - f.rightKneePivot.rotation.x) * poseLerp;
 
       // Torso breathing / laughing nod
-      const torsoPitch = laughActive
+      const onStreet = f.state === 'street_roam';
+      const activeCheer = cheerActive && !onStreet;
+      const activeToast = toastActive && !onStreet;
+      const activeLaugh = laughActive && !onStreet;
+      const torsoPitch = activeLaugh
         ? 0.12 + Math.sin(elapsed * 14 + f.idlePhase) * 0.1
         : isWalking
           ? -0.06
           : -0.06 - breath;
-      const torsoRoll = laughActive
+      const torsoRoll = activeLaugh
         ? Math.sin(elapsed * 9 + f.idlePhase) * 0.055
         : Math.sin(elapsed * 0.9 + f.idlePhase) * 0.018;
       f.torsoPivot.rotation.x += (torsoPitch - f.torsoPivot.rotation.x) * poseLerp;
@@ -1051,7 +1331,7 @@ export function createCampusSquad(
         rArmZ = 0.06;
         lForeX = Math.max(0.1, -stride * 0.35);
         rForeX = Math.max(0.1, stride * 0.35);
-      } else if (f.sitBlend < 0.35 && f.state === 'mingling') {
+      } else if (f.sitBlend < 0.35 && (f.state === 'mingling' || f.state === 'street_roam')) {
         lArmX = 0.08;
         rArmX = 0.08;
         lArmZ = -0.08;
@@ -1060,7 +1340,7 @@ export function createCampusSquad(
         rForeX = 0.12;
       }
 
-      if (laughActive && !cheerActive && !toastActive && f.sitBlend > 0.5) {
+      if (activeLaugh && !activeCheer && !activeToast && f.sitBlend > 0.5) {
         // Slap-knee / hearty laugh sway
         lArmX = 0.85 + Math.sin(elapsed * 13 + f.idlePhase) * 0.14;
         rArmX = 0.85 + Math.cos(elapsed * 13 + f.idlePhase) * 0.14;
@@ -1074,14 +1354,14 @@ export function createCampusSquad(
         rForeX = 0.18;
       }
 
-      if (toastActive) {
+      if (activeToast) {
         // Synchronized right-arm cheers toast!
         rArmX = 1.95 + Math.sin(elapsed * 6.5 + f.idlePhase * 0.3) * 0.14;
         rArmZ = 0.22;
         rForeX = 0.35;
       }
 
-      if (cheerActive) {
+      if (activeCheer) {
         // Both arms raised cheering "FEUER FREI!!"
         const pump = Math.sin(elapsed * 14 + f.idlePhase) * 0.24;
         lArmX = 2.55 + pump;
@@ -1134,7 +1414,7 @@ export function createCampusSquad(
         targetHeadYaw = THREE.MathUtils.clamp(relYaw, -0.78, 0.78);
       }
 
-      if (cheerActive) {
+      if (activeCheer) {
         targetHeadPitch = 0.22;
       }
 
@@ -1168,9 +1448,9 @@ export function createCampusSquad(
       }
     }
 
-    // Check individual friend chat interaction (e.g. mingling friend or seated nearby when sittingInCircle)
+    // Check individual friend chat interaction (anywhere for street_roam friends, or near circle)
     let closest: FriendEntity | null = null;
-    let closestDist = 3.6;
+    let closestDist = 3.8;
     for (const f of friends) {
       const d = Math.hypot(playerPos.x - f.group.position.x, playerPos.z - f.group.position.z);
       if (d <= closestDist) {
@@ -1185,7 +1465,7 @@ export function createCampusSquad(
         id: `squad-chat-${friend.profile.name.toLowerCase()}`,
         label: `Chat with ${friend.profile.name}`,
         position: friend.group.position.clone(),
-        radius: 3.6,
+        radius: 3.8,
         active: true,
         onInteract: () => {
           friend.waveTimer = 2.4;
@@ -1194,9 +1474,11 @@ export function createCampusSquad(
             friend.mingleTimer = Math.max(friend.mingleTimer, 3.8);
           }
           const line =
-            friend.state === 'mingling'
-              ? nextFriendLine(friend, 'personal')
-              : nextFriendLine(friend, 'normal');
+            friend.state === 'street_roam'
+              ? nextFriendLine(friend, 'street')
+              : friend.state === 'mingling'
+                ? nextFriendLine(friend, 'personal')
+                : nextFriendLine(friend, 'normal');
           pendingChat.push({ friendIndex: friend.index, text: line });
           sparkPos.set(friend.group.position.x, friend.group.position.y + 1.9, friend.group.position.z);
           particles.emitBurst(sparkPos, 0xfde047, 8, 2.8);
@@ -1212,6 +1494,7 @@ export function createCampusSquad(
     pendingChat.length = 0;
     ambientTimer = 4.2;
     mingleCooldown = 12 + Math.random() * 4;
+    streetRotationTimer = 55 + Math.random() * 20;
     laughTimer = 0;
     feuerCheerTimer = 0;
     cheersTimer = 0;
@@ -1224,6 +1507,8 @@ export function createCampusSquad(
       f.mingleTimer = 0;
       f.waveTimer = 0;
       f.chatTurnTimer = 0;
+      f.streetPauseTimer = 0;
+      f.streetGreetCooldown = 0;
       f.walkCycle = f.index * 1.1;
       f.group.position.copy(f.seat.pos);
       f.yaw = f.seat.charYaw;
@@ -1241,6 +1526,16 @@ export function createCampusSquad(
       f.leftForearmPivot.rotation.set(0.52, 0, 0);
       f.rightForearmPivot.rotation.set(0.52, 0, 0);
     }
+
+    // Physically send Foyez out for his flatmate ALDI/Allende-Str. grocery stroll on reset!
+    if (friends[0]) {
+      sendFriendToStreet(friends[0], 0);
+    }
+  }
+
+  // Send Foyez out onto ALDI/Allende-Str. sidewalk immediately at boot!
+  if (friends[0]) {
+    sendFriendToStreet(friends[0], 0);
   }
 
   return {
@@ -1248,6 +1543,8 @@ export function createCampusSquad(
     update,
     getInteractable,
     triggerAction,
+    recallAll,
+    getStreetNames,
     reset,
   };
 }

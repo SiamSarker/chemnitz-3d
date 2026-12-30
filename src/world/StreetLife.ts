@@ -34,16 +34,38 @@ interface PigeonEntity {
   flapPhase: number;
 }
 
+type NpcActivity = 'stand' | 'walk' | 'jog' | 'dog_walk' | 'read' | 'photo' | 'watch';
+type NpcAccessory =
+  | 'apron'
+  | 'backpack'
+  | 'camera'
+  | 'aldi_bag'
+  | 'coffee_cup'
+  | 'book'
+  | 'headband';
+
 interface NpcEntity {
   group: THREE.Group;
   rightArm: THREE.Object3D;
   leftArm: THREE.Object3D;
+  leftLeg: THREE.Object3D;
+  rightLeg: THREE.Object3D;
+  dogGroup?: THREE.Group;
+  dogTail?: THREE.Object3D;
   baseYaw: number;
   name: string;
   line: string;
   extraLines: string[];
   talkIndex: number;
+  startPos: THREE.Vector3;
   pos: THREE.Vector3;
+  activity: NpcActivity;
+  walkMinZ: number;
+  walkMaxZ: number;
+  walkDir: 1 | -1;
+  speed: number;
+  pauseTimer: number;
+  walkCycle: number;
   cooldown: number;
   phase: number;
   waveAmount: number;
@@ -788,7 +810,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   };
 
   // =========================================================================
-  // 5. FIVE FRIENDLY LOW-POLY NPCs
+  // 5. ELEVEN LIVELY CHEMNITZ STREET LOCALS (WALKERS, JOGGER, DOG, SHOPPER)
   // =========================================================================
   const npcs: NpcEntity[] = [];
   let globalNpcSpeakCooldown = 0;
@@ -805,8 +827,17 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     pantsColor: number,
     hairColor: number,
     skinColor: number,
-    accessory?: 'apron' | 'backpack' | 'camera'
+    opts: {
+      accessory?: NpcAccessory;
+      activity?: NpcActivity;
+      walkMinZ?: number;
+      walkMaxZ?: number;
+      walkDir?: 1 | -1;
+      speed?: number;
+    } = {}
   ) => {
+    const activity = opts.activity ?? 'stand';
+    const accessory = opts.accessory;
     const ng = new THREE.Group();
     ng.position.copy(pos);
     ng.rotation.y = yaw;
@@ -817,22 +848,43 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.78 });
     const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
 
-    // Legs
-    for (const lx of [-0.12, 0.12]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.68, 0.18), pantsMat);
-      leg.position.set(lx, 0.42, 0);
+    // Articulated hip-pivoted legs (front faces local +Z)
+    const makeLeg = (lx: number) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(lx, 0.76, 0);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.66, 0.18), pantsMat);
+      leg.position.y = -0.33;
       leg.castShadow = true;
-      ng.add(leg);
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.1, 0.28), shoeMat);
-      shoe.position.set(lx, 0.05, 0.04);
-      ng.add(shoe);
-    }
+      shoe.position.set(0, -0.71, 0.04);
+      pivot.add(leg, shoe);
+      ng.add(pivot);
+      return pivot;
+    };
+    const leftLeg = makeLeg(-0.12);
+    const rightLeg = makeLeg(0.12);
 
     // Torso
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.26), shirtMat);
     torso.position.y = 1.07;
     torso.castShadow = true;
     ng.add(torso);
+
+    // Arms pivoted at shoulder
+    const makeArm = (side: -1 | 1) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.31, 1.32, 0);
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.46, 0.15), shirtMat);
+      sleeve.position.y = -0.22;
+      sleeve.castShadow = true;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), skinMat);
+      hand.position.y = -0.48;
+      pivot.add(sleeve, hand);
+      ng.add(pivot);
+      return pivot;
+    };
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
 
     if (accessory === 'apron') {
       const apron = new THREE.Mesh(
@@ -856,23 +908,54 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       );
       cam.position.set(0, 1.08, 0.18);
       ng.add(cam);
+    } else if (accessory === 'aldi_bag') {
+      const bag = new THREE.Group();
+      bag.position.set(0.04, -0.56, 0.04);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.34, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 })
+      );
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.29, 0.07, 0.148),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 })
+      );
+      stripe.position.y = 0.05;
+      bag.add(body, stripe);
+      leftArm.add(bag);
+    } else if (accessory === 'coffee_cup') {
+      const cup = new THREE.Group();
+      cup.position.set(0, -0.49, 0.09);
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.052, 0.04, 0.14, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })
+      );
+      const sleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.046, 0.06, 8),
+        new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
+      );
+      const lid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.056, 0.056, 0.025, 8),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+      );
+      lid.position.y = 0.08;
+      cup.add(body, sleeve, lid);
+      leftArm.add(cup);
+    } else if (accessory === 'book') {
+      const book = new THREE.Group();
+      book.position.set(0, 1.06, 0.32);
+      book.rotation.x = -0.35;
+      const cover = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.035, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.8 })
+      );
+      const pages = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.03, 0.21),
+        new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.9 })
+      );
+      pages.position.y = 0.012;
+      book.add(cover, pages);
+      ng.add(book);
     }
-
-    // Arms pivoted at shoulder
-    const makeArm = (side: -1 | 1) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.31, 1.32, 0);
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.46, 0.15), shirtMat);
-      sleeve.position.y = -0.22;
-      sleeve.castShadow = true;
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), skinMat);
-      hand.position.y = -0.48;
-      pivot.add(sleeve, hand);
-      ng.add(pivot);
-      return pivot;
-    };
-    const leftArm = makeArm(-1);
-    const rightArm = makeArm(1);
 
     // Head
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.34), skinMat);
@@ -885,12 +968,72 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     hair.position.set(0, 1.71, -0.02);
     ng.add(hair);
 
+    if (accessory === 'headband') {
+      const band = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.065, 0.38),
+        new THREE.MeshStandardMaterial({ color: 0x2dd4bf, roughness: 0.5 })
+      );
+      band.position.set(0, 1.66, 0);
+      ng.add(band);
+    }
+
     // Eyes
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
     for (const ex of [-0.08, 0.08]) {
       const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.03), eyeMat);
       eye.position.set(ex, 1.57, 0.175);
       ng.add(eye);
+    }
+
+    // Optional cute low-poly terrier dog on a leash!
+    let dogGroup: THREE.Group | undefined;
+    let dogTail: THREE.Object3D | undefined;
+    if (activity === 'dog_walk') {
+      dogGroup = new THREE.Group();
+      dogGroup.position.set(0.68, 0, 0.72);
+      const furMat = new THREE.MeshStandardMaterial({ color: 0xc28a52, roughness: 0.85 });
+      const earMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.85 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.44), furMat);
+      body.position.y = 0.28;
+      body.castShadow = true;
+      const dHead = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.19, 0.22), furMat);
+      dHead.position.set(0, 0.42, 0.26);
+      dHead.castShadow = true;
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.12), earMat);
+      snout.position.set(0, 0.38, 0.4);
+      const earL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.06), earMat);
+      earL.position.set(-0.08, 0.54, 0.22);
+      const earR = earL.clone();
+      earR.position.x = 0.08;
+      dogTail = new THREE.Group();
+      dogTail.position.set(0, 0.38, -0.22);
+      const tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.05), earMat);
+      tailMesh.position.y = 0.08;
+      tailMesh.rotation.x = -0.35;
+      dogTail.add(tailMesh);
+      const pawGeo = new THREE.BoxGeometry(0.06, 0.18, 0.06);
+      for (const [px, pz] of [
+        [-0.08, 0.14],
+        [0.08, 0.14],
+        [-0.08, -0.14],
+        [0.08, -0.14],
+      ]) {
+        const paw = new THREE.Mesh(pawGeo, earMat);
+        paw.position.set(px, 0.09, pz);
+        dogGroup.add(paw);
+      }
+      dogGroup.add(body, dHead, snout, earL, earR, dogTail);
+      ng.add(dogGroup);
+
+      // Subtle leash connecting hand to terrier collar
+      const leashLen = Math.hypot(0.37, 0.56, 0.72);
+      const leash = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, leashLen, 4),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+      );
+      leash.position.set(0.5, 0.64, 0.36);
+      leash.rotation.set(0.86, 0, -0.44);
+      ng.add(leash);
     }
 
     // Floating name badge sprite
@@ -911,12 +1054,24 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       group: ng,
       rightArm,
       leftArm,
+      leftLeg,
+      rightLeg,
+      dogGroup,
+      dogTail,
       baseYaw: yaw,
       name,
       line,
       extraLines,
       talkIndex: 0,
+      startPos: pos.clone(),
       pos: pos.clone(),
+      activity,
+      walkMinZ: opts.walkMinZ ?? pos.z,
+      walkMaxZ: opts.walkMaxZ ?? pos.z,
+      walkDir: opts.walkDir ?? -1,
+      speed: opts.speed ?? 0,
+      pauseTimer: 0,
+      walkCycle: npcs.length * 0.9,
       cooldown: 0,
       phase: npcs.length * 1.37,
       waveAmount: 0,
@@ -925,11 +1080,11 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
 
   buildNpc(
     'Kappel Neighbor',
-    'Mahlzeit! Schnell, die Vorlesung fängt gleich an!',
+    'Mahlzeit! Quick, lecture starts soon — and those 5th-floor stairs don’t count as a warm-up!',
     [
-      'Mahlzeit! Pass auf die C11-Bahn auf!',
-      'Vergiss deinen Kaffee beim Kiosk nicht, Siam!',
-      'Schönes Wetter heute in Chemnitz, oder?',
+      'Mahlzeit! Watch out for the C11 tram, alles gut?',
+      'Don’t forget your morning Kaffee at the Kiosk, Siam!',
+      'Lovely Chemnitz sky today — schöner Tag, oder?',
     ],
     new THREE.Vector3(-10.2, 0.16, -24),
     Math.PI / 2,
@@ -939,12 +1094,57 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     skinColors[0]
   );
   buildNpc(
-    'Kiosk Vendor',
-    'Bester Döner & heißer Kaffee in Chemnitz!',
+    'Morning Jogger',
+    'Mahlzeit! Trying to outrun the C11 tram — alles gut, Siam?',
     [
-      'Ein Espresso macht dich 35% schneller!',
-      'Mit Alles und ein bisschen Scharf?',
-      'Guten Hunger und viel Erfolg an der TU!',
+      'No elevator to the 5th floor? Respect — built-in daily cardio!',
+      'Just 2 km more past Der Nischel and I earn a Laugenbrezel!',
+    ],
+    new THREE.Vector3(-11.0, 0.16, -54),
+    Math.PI,
+    0x0ea5e9,
+    0x0f172a,
+    0x3b2a1e,
+    skinColors[2],
+    { accessory: 'headband', activity: 'jog', walkMinZ: -126, walkMaxZ: -22, walkDir: -1, speed: 3.1 }
+  );
+  buildNpc(
+    'ALDI Shopper',
+    'Na? Just grabbed fresh Laugenbrezel and Nutella at ALDI — peak student fuel!',
+    [
+      'ALDI weekly deals hit different when you’re on a student budget!',
+      'Entschuldigung, carrying half the bakery home — schönes Wochenende!',
+    ],
+    new THREE.Vector3(10.8, 0.16, -48),
+    0,
+    0x7c3aed,
+    0x334155,
+    0x1c1917,
+    skinColors[3],
+    { accessory: 'aldi_bag', activity: 'walk', walkMinZ: -76, walkMaxZ: -28, walkDir: 1, speed: 1.65 }
+  );
+  buildNpc(
+    'Dog Walker',
+    'Hallo! Watch out, Bruno loves chasing bikes and pigeons — schönes Wetter today!',
+    [
+      'Good boy, Bruno! Even dogs stop to greet you in Chemnitz — na?',
+      'Long walk down the boulevard before sunset, alles gut?',
+    ],
+    new THREE.Vector3(-10.8, 0.16, -118),
+    Math.PI,
+    0x65a30d,
+    0x27272a,
+    0x573b26,
+    skinColors[0],
+    { activity: 'dog_walk', walkMinZ: -162, walkMaxZ: -84, walkDir: -1, speed: 1.55 }
+  );
+  buildNpc(
+    'Kiosk Vendor',
+    'Mahlzeit! Best Döner & hot Espresso in Chemnitz — mit Alles and a bit of Scharf?',
+    [
+      'One hot Espresso gives you +35% Chemnitz boulevard speed!',
+      'Mit Alles und ein bisschen Scharf — classic fuel!',
+      'Guten Hunger and crushing those TU Chemnitz exams!',
     ],
     new THREE.Vector3(11.2, 0.16, -104),
     -Math.PI / 2,
@@ -952,31 +1152,30 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     0x334155,
     0x1c1917,
     skinColors[1],
-    'apron'
+    { accessory: 'apron' }
   );
   buildNpc(
-    'Tourist',
-    'Der Nischel ist echt beeindruckend!',
+    'Coffee Commuter',
+    'Moin! First espresso down, heading toward Zentrum — everything’s better after Kaffee, oder?',
     [
-      '7.1 Meter hoch und über 40 Tonnen Bronze!',
-      'Drück [E] für ein Selfie vorm Denkmal!',
-      'Roter Turm direkt gegenüber ist von 1140.',
+      'If the C11 tram is on time today, I consider it a personal victory.',
+      'Na? Cozy golden hour for a coffee stroll past Kiosk!',
     ],
-    new THREE.Vector3(-14.5, 0.16, -203),
-    Math.PI * 0.45,
-    0x0d9488,
-    0x475569,
-    0x78350f,
-    skinColors[3],
-    'camera'
+    new THREE.Vector3(10.8, 0.16, -158),
+    0,
+    0xbe123c,
+    0x1e293b,
+    0x27201c,
+    skinColors[4],
+    { accessory: 'coffee_cup', activity: 'walk', walkMinZ: -196, walkMaxZ: -124, walkDir: 1, speed: 1.75 }
   );
   buildNpc(
-    'Student',
-    'Die C11 fährt gleich zur TU!',
+    'Tram Commuter',
+    'Na? The C11 to TU Chemnitz is rolling in — press [E] to hop on, way faster than walking!',
     [
-      'Steig mit [E] ein — geht viel schneller!',
-      'Warst du heute schon in der Mensa?',
-      'Die Mathe-Vorlesung wartet nicht!',
+      'Deutschlandsemesterticket makes Chemnitz transit so easy, oder?',
+      'Wait for the green Ampel before crossing — safety first!',
+      'Mensa lunch or straight to the lecture hall?',
     ],
     new THREE.Vector3(-10.2, 0.16, -173),
     Math.PI / 2,
@@ -984,15 +1183,61 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     0x1e3a5f,
     0x292524,
     skinColors[2],
-    'backpack'
+    { accessory: 'backpack', activity: 'watch' }
   );
   buildNpc(
-    'Campus Friend',
-    'Beeil dich zum Hörsaalgebäude!',
+    'Plaza Tourist',
+    'Whoa, Der Nischel is 7.1 meters tall and over 40 tons of bronze! Try [E] for a selfie!',
     [
-      'Drück [E] am Ball für einen Fernschuss!',
-      'Wir halten dir einen Platz in Reihe 3 frei!',
-      'Endspurt — das goldene Portal leuchtet schon!',
+      'Roter Turm right across the street dates all the way back to 1140!',
+      'Mahlzeit! Could you snap a photo before the golden light fades?',
+      'Love how peaceful Chemnitz city center feels on foot!',
+    ],
+    new THREE.Vector3(-14.5, 0.16, -203),
+    Math.PI * 0.45,
+    0x0d9488,
+    0x475569,
+    0x78350f,
+    skinColors[3],
+    { accessory: 'camera', activity: 'photo' }
+  );
+  buildNpc(
+    'Tower Reader',
+    'Entschuldigung, just finishing a chapter by Roter Turm — oldest tower in Chemnitz, built around 1140!',
+    [
+      'Best quiet reading spot near Zentrum — alles gut with your day?',
+      'If you love calm vibes, check out the Opernhaus steps at Theaterplatz!',
+    ],
+    new THREE.Vector3(13.8, 0.16, -224),
+    -Math.PI * 0.6,
+    0x9333ea,
+    0x1f2937,
+    0x4a3121,
+    skinColors[1],
+    { accessory: 'book', activity: 'read' }
+  );
+  buildNpc(
+    'TUC Grad Student',
+    'Hey! Heading to Hörsaalgebäude? Don’t stress DaF A1 or exams — Kaffee first, panic later!',
+    [
+      'Schönes Wetter for walking through the TU Chemnitz archway!',
+      'Mensa Kartoffelsuppe hits the spot after a long lecture — na?',
+    ],
+    new THREE.Vector3(10.6, 0.16, -272),
+    Math.PI,
+    0x0284c7,
+    0x1e293b,
+    0x1c1917,
+    skinColors[0],
+    { accessory: 'backpack', activity: 'walk', walkMinZ: -302, walkMaxZ: -242, walkDir: -1, speed: 1.85 }
+  );
+  buildNpc(
+    'Campus Fan',
+    'Na, Siam! Press [E] by the soccer ball for a proper power-kick — saved you row 3!',
+    [
+      'Your friends are waiting east by the Feuer & west at Theaterplatz!',
+      'Final sprint — the golden Hörsaalgebäude portal is glowing!',
+      'Alles gut? Nice jacket, looks warm for Chemnitz evenings!',
     ],
     new THREE.Vector3(-12.5, 0.16, -304),
     Math.PI * 0.25,
@@ -1269,29 +1514,83 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       const dz = playerPos.z - npc.pos.z;
       const dist = Math.hypot(dx, dz);
 
-      // Gentle idle breathing bob
-      npc.group.position.y = npc.pos.y + Math.sin(elapsed * 2.1 + npc.phase) * 0.025;
+      const near = dist < 5.8;
+      const isMover =
+        npc.activity === 'walk' || npc.activity === 'jog' || npc.activity === 'dog_walk';
+      let movingNow = false;
 
-      // Wave and face Siam when within 7m
-      const near = dist < 7.0;
+      if (isMover && !near) {
+        if (npc.pauseTimer > 0) {
+          npc.pauseTimer -= dt;
+        } else {
+          movingNow = true;
+          npc.pos.z += npc.walkDir * npc.speed * dt;
+          if (npc.pos.z <= npc.walkMinZ) {
+            npc.pos.z = npc.walkMinZ;
+            npc.walkDir = 1;
+            npc.pauseTimer = npc.activity === 'jog' ? 0.6 : 1.8 + (npc.phase % 1.4);
+          } else if (npc.pos.z >= npc.walkMaxZ) {
+            npc.pos.z = npc.walkMaxZ;
+            npc.walkDir = -1;
+            npc.pauseTimer = npc.activity === 'jog' ? 0.6 : 1.8 + (npc.phase % 1.4);
+          }
+          npc.group.position.x = npc.pos.x;
+          npc.group.position.z = npc.pos.z;
+          npc.walkCycle += dt * (npc.activity === 'jog' ? 11.5 : 6.0);
+        }
+      }
+
+      // Vertical bob (walking/jogging bounce vs gentle breathing)
+      const bob = movingNow
+        ? Math.abs(Math.sin(npc.walkCycle)) * (npc.activity === 'jog' ? 0.08 : 0.04)
+        : Math.sin(elapsed * 2.1 + npc.phase) * 0.02;
+      npc.group.position.y = npc.pos.y + bob;
+
+      // Wave and face Siam when close
       const targetWave = near ? 1 : 0;
       npc.waveAmount = THREE.MathUtils.lerp(npc.waveAmount, targetWave, Math.min(1, dt * 6));
 
-      const targetYaw = near ? Math.atan2(dx, dz) : npc.baseYaw;
+      const walkYaw = npc.walkDir < 0 ? Math.PI : 0;
+      const targetYaw = near ? Math.atan2(dx, dz) : isMover ? walkYaw : npc.baseYaw;
       let deltaYaw = targetYaw - npc.group.rotation.y;
       while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
       while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
-      npc.group.rotation.y += deltaYaw * Math.min(1, dt * 5);
+      npc.group.rotation.y += deltaYaw * Math.min(1, dt * 5.5);
 
-      // Right arm cheerful wave
-      npc.rightArm.rotation.z = -npc.waveAmount * (2.35 + Math.sin(elapsed * 8.5 + npc.phase) * 0.35);
-      npc.leftArm.rotation.x = Math.sin(elapsed * 1.6 + npc.phase) * 0.08;
+      // Leg & arm animations
+      const strideAmp = npc.activity === 'jog' ? 0.72 : 0.44;
+      const stride = movingNow ? Math.sin(npc.walkCycle) * strideAmp : 0;
+      npc.leftLeg.rotation.x = THREE.MathUtils.lerp(npc.leftLeg.rotation.x, stride, Math.min(1, dt * 10));
+      npc.rightLeg.rotation.x = THREE.MathUtils.lerp(npc.rightLeg.rotation.x, -stride, Math.min(1, dt * 10));
 
-      // Trigger greeting line with cooldown
-      if (dist < 6.4 && npc.cooldown <= 0 && globalNpcSpeakCooldown <= 0) {
+      if (npc.activity === 'read' && !near) {
+        npc.leftArm.rotation.x = -0.68;
+        npc.rightArm.rotation.x = -0.68;
+        npc.rightArm.rotation.z = 0;
+      } else if (npc.activity === 'photo' && !near) {
+        npc.leftArm.rotation.x = -0.82 + Math.sin(elapsed * 1.4 + npc.phase) * 0.06;
+        npc.rightArm.rotation.x = -0.82 + Math.sin(elapsed * 1.4 + npc.phase) * 0.06;
+        npc.rightArm.rotation.z = 0;
+      } else {
+        npc.rightArm.rotation.x = movingNow ? stride * 0.75 : 0;
+        npc.rightArm.rotation.z =
+          -npc.waveAmount * (2.35 + Math.sin(elapsed * 8.5 + npc.phase) * 0.35);
+        npc.leftArm.rotation.x = movingNow
+          ? -stride * 0.75
+          : Math.sin(elapsed * 1.6 + npc.phase) * 0.08;
+      }
+
+      // Terrier dog wag & trot bob
+      if (npc.dogGroup && npc.dogTail) {
+        npc.dogTail.rotation.z = Math.sin(elapsed * (movingNow ? 15 : 8)) * 0.42;
+        npc.dogGroup.position.y = movingNow ? Math.abs(Math.sin(npc.walkCycle * 1.6)) * 0.04 : 0;
+      }
+
+      // Trigger greeting line with respectful cooldown
+      if (dist < 5.6 && npc.cooldown <= 0 && globalNpcSpeakCooldown <= 0) {
         onNpcSpeak(npc.name, npc.line);
-        npc.cooldown = 14.0;
-        globalNpcSpeakCooldown = 2.6;
+        npc.cooldown = 16.0;
+        globalNpcSpeakCooldown = 3.5;
       }
     }
   };
@@ -1532,6 +1831,12 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       }
 
       for (const npc of npcs) {
+        npc.pos.copy(npc.startPos);
+        npc.group.position.copy(npc.startPos);
+        npc.group.rotation.y = npc.baseYaw;
+        npc.leftLeg.rotation.x = 0;
+        npc.rightLeg.rotation.x = 0;
+        npc.pauseTimer = 0;
         npc.cooldown = 0;
         npc.waveAmount = 0;
         npc.talkIndex = 0;

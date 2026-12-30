@@ -35,8 +35,8 @@ export interface CrewBioEntry {
 export const REUNION_CREW_BIOS: CrewBioEntry[] = [
   {
     name: 'Siam',
-    location: 'Chemnitz / Bangladesh',
-    fact: 'Host of this 3D reunion — missing Bangladesh uni days and bringing the whole US & BD crew together. Ask Anas for the real Siam lore!',
+    location: 'Chemnitz • TU Chemnitz',
+    fact: 'From Cumilla to UIU CSE (Dhaka) to 3.5 yrs as a Backend Dev at Bit Mascot — now M.Sc. Automotive Software Engineering at TU Chemnitz! Living on the 5th floor (no elevator!) with flatmate Foyez, learning DaF A1 German, and bringing the whole crew together.',
   },
   {
     name: 'Anas',
@@ -157,7 +157,70 @@ interface FriendEntity {
   turnTargetYaw: number;
   lineCursor: number;
   chatCursor: number;
+  streetLineCursor: number;
+  onStreet: boolean;
+  streetRouteIndex: number;
+  streetDir: 1 | -1;
+  streetPauseTimer: number;
+  streetGreetCooldown: number;
 }
+
+interface StreetRoute {
+  x: number;
+  minZ: number;
+  maxZ: number;
+  y: number;
+  label: string;
+}
+
+const STREET_ROUTES: StreetRoute[] = [
+  { x: 10.4, minZ: -136, maxZ: -84, y: 0.16, label: 'Kiosk East sidewalk' },
+  { x: -10.6, minZ: -224, maxZ: -182, y: 0.16, label: 'Der Nischel West sidewalk' },
+  { x: 10.4, minZ: -260, maxZ: -212, y: 0.16, label: 'Roter Turm East sidewalk' },
+];
+
+const STREET_LINES_BY_STYLE: Record<FriendStyle, string[]> = {
+  anas: [
+    'Mahlzeit Siam! Checking out the Chemnitz boulevard — wait, you REALLY climb five floors with no elevator every day?!',
+    'From UIU lecture halls to German tram stops — class dismissed for now, heading back to Theaterplatz soon!',
+  ],
+  sooha: [
+    'Hi Siam! Walking past the shops to grab warm drinks — tell me honestly, did you eat properly today?',
+    'This street is so calm and clean! Come back to Theaterplatz whenever you’re ready for hot cha!',
+  ],
+  jannatul: [
+    'Hey Siam! Checking out the boulevard architecture — feels way calmer than Dhaka rush hour!',
+    'Catching a quick stroll before heading back to Sooha and Aurpy at Theaterplatz!',
+  ],
+  aurpy: [
+    'Siam!! Stand right there by Der Nischel — I need a quick Snap for my USA story! People won’t believe we’re all here!',
+    'Snapping Chemnitz landmarks nonstop! Heading back to Theaterplatz soon — hit Recall whenever you want a group shot!',
+  ],
+  rajeet: [
+    'Yo Siam! Testing Chemnitz mobile signal near the Kiosk and grabbing an espresso — Bit Mascot flashbacks!',
+    'Checking battery thermals on this German winter walk! Hit Recall at Theaterplatz when you want all ten of us together!',
+  ],
+  shakil: [
+    'Bro! Scouting Döner spots along the boulevard — way easier to pick a spot here than my weekend plans with Jobayer!',
+    'Na, Siam? Loving the Chemnitz vibe! Let’s catch up back at Theaterplatz!',
+  ],
+  swapnil: [
+    'Easy bro! Just soaking in the quiet street and humming a few chords on the walk.',
+    'Super chill boulevard you picked, Siam — see you back by the Opernhaus fountain!',
+  ],
+  jobayer: [
+    'Hey Siam! Still getting used to quiet Western sidewalks after leaving Bangladesh — really peaceful here!',
+    'Taking a quick photo stroll before heading back to Shakil and the crew at Theaterplatz!',
+  ],
+  mahi: [
+    'Surprise! No I didn’t disappear — I was just taking a walk down the Chemnitz boulevard!',
+    'Hey Siam! Let’s head back to the fountain before Shakil thinks I vanished from the chat again!',
+  ],
+  mizan: [
+    'Siam bro! Exploring Chemnitz streets — clean sidewalks, zero Dhaka honking, very nice!',
+    'I’ll scout the best pastry shop on the way back to Theaterplatz — my treat!',
+  ],
+};
 
 const FOUNTAIN_X = -62;
 const FOUNTAIN_Z = -327;
@@ -212,6 +275,7 @@ const FRIEND_PROFILES: FriendProfile[] = [
     ],
     chatLines: [
       'Siam bro! Want me to tell the crew about your iconic Bangladesh uni moments? Ten out of ten memories!',
+      'Still can’t believe you went from Bit Mascot backend APIs to climbing 5 floors with no elevator in Chemnitz!',
       'Funny how we started in noisy Bangladesh classrooms and now we’re all laughing in Chemnitz.',
       'Relax, bro — zero surprise quizzes today! Though Sooha is definitely checking if you’ve eaten.',
       'Teaching this bunch was easy; getting everyone in the same time zone was the real final exam!',
@@ -239,6 +303,7 @@ const FRIEND_PROFILES: FriendProfile[] = [
     ],
     chatLines: [
       'Siam! First tell me honestly — are you eating well in Germany and not surviving only on ramen and coffee?',
+      'Foyez told us you batch-cook like a pro and still tackle DaF A1 German — proud of you, honestly!',
       'So glad you built this place! Way better than chasing replies across three different time zones.',
       'Ask Anas about you and he’ll turn a two-minute story into a full heartwarming lecture!',
       'Take care of yourself, okay? Everyone here genuinely loves catching up with you.',
@@ -321,6 +386,7 @@ const FRIEND_PROFILES: FriendProfile[] = [
     ],
     chatLines: [
       'Yo Siam! Ask me about any gadget, laptop, or app — tech talk is my natural habitat.',
+      'From UIU CSE labs to Bit Mascot backend deploys to TU Chemnitz Automotive Software — solid upgrade path, bro!',
       'Crazy to think we went from borrowing pendrives in Bangladesh labs to meeting in 3D Chemnitz!',
       'Need an app that pings Mahi whenever she disappears from the chat? Give me ten minutes!',
       'Comfort fit hoodie, clean laptop thermals, full squad online — zero bugs detected today!',
@@ -1429,6 +1495,12 @@ function buildFriendEntity(
     turnTargetYaw: anchor.yaw,
     lineCursor: 0,
     chatCursor: 0,
+    streetLineCursor: 0,
+    onStreet: false,
+    streetRouteIndex: index % STREET_ROUTES.length,
+    streetDir: 1,
+    streetPauseTimer: 0,
+    streetGreetCooldown: 0,
   };
 }
 
@@ -1564,6 +1636,7 @@ export function createTheaterplatzFriends(
   let welcomeCursor = 0;
   let mingleGroups: MingleGroup[] = [];
   let groupHopTimer = 8.5;
+  let streetRotationTimer = 60 + Math.random() * 20;
   const lastPlayerPos = new THREE.Vector3(-62, 0.16, -333.5);
 
   const friends: FriendEntity[] = FRIEND_PROFILES.map((profile, idx) => {
@@ -1572,6 +1645,58 @@ export function createTheaterplatzFriends(
     group.add(entity.group);
     return entity;
   });
+
+  const sendFriendToStreet = (friend: FriendEntity, routeIndex: number) => {
+    const route = STREET_ROUTES[routeIndex % STREET_ROUTES.length];
+    friend.onStreet = true;
+    friend.streetRouteIndex = routeIndex % STREET_ROUTES.length;
+    friend.streetDir = routeIndex % 2 === 0 ? -1 : 1;
+    friend.streetPauseTimer = 0;
+    friend.streetGreetCooldown = 0;
+    friend.anchorSeated = false;
+    friend.mingleState = 'mingling';
+    friend.roamState = 'walking';
+    friend.mingleGroupId = -1;
+    friend.chatPartnerIndex = -1;
+    friend.waypoints = [];
+    friend.moving = true;
+    const midZ = (route.minZ + route.maxZ) * 0.5;
+    friend.pos.set(route.x, route.y, midZ);
+    friend.yaw = friend.streetDir < 0 ? 0 : Math.PI;
+    friend.targetYaw = friend.yaw;
+    friend.charGroup.position.y = 0;
+    friend.leftLegPivot.rotation.set(0, 0, 0);
+    friend.rightLegPivot.rotation.set(0, 0, 0);
+    friend.leftKneePivot.rotation.set(0, 0, 0);
+    friend.rightKneePivot.rotation.set(0, 0, 0);
+    friend.nameBadge.position.y = BADGE_Y;
+    friend.group.position.copy(friend.pos);
+    friend.group.rotation.y = friend.yaw;
+  };
+
+  const getStreetNames = (): string[] =>
+    friends.filter((f) => f.onStreet).map((f) => f.profile.name);
+
+  const recallAll = (onSpeak?: (name: string, text: string) => void): void => {
+    const recalled: string[] = [];
+    for (const f of friends) {
+      if (f.onStreet) {
+        f.onStreet = false;
+        f.streetPauseTimer = 0;
+        recalled.push(f.profile.name);
+      }
+    }
+    streetRotationTimer = 60 + Math.random() * 20;
+    if (recalled.length > 0) {
+      applyFormationTargets(formation, true);
+      if (onSpeak) {
+        onSpeak(
+          'Back at Theaterplatz!',
+          `${recalled.join(' & ')} hurried back from the boulevard to join everyone!`
+        );
+      }
+    }
+  };
 
   const emitSparkle = (friend: FriendEntity, color = 0xfef08a, count = 10) => {
     const p = new THREE.Vector3(friend.pos.x, friend.pos.y + 1.85, friend.pos.z);
@@ -1692,9 +1817,13 @@ export function createTheaterplatzFriends(
   };
 
   const initRandomMingleGroups = (snap: boolean) => {
-    const partition = GROUP_PARTITIONS[Math.floor(Math.random() * GROUP_PARTITIONS.length)];
-    // Shuffle 0..9 cleanly (70% chance Anas & Sooha stay adjacent in the same group!)
-    const pool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const presentPool = friends.filter((fr) => !fr.onStreet).map((fr) => fr.index);
+    if (presentPool.length === 0) {
+      mingleGroups = [];
+      return;
+    }
+    // Shuffle present friends cleanly (70% chance Anas & Sooha stay adjacent if both present!)
+    const pool = presentPool.slice();
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = pool[i];
@@ -1709,6 +1838,26 @@ export function createTheaterplatzFriends(
         pool[i1] = pool[swapIdx];
         pool[swapIdx] = 1;
       }
+    }
+
+    // Build valid 2/3/4-person partition matching pool.length exactly
+    let partition: number[];
+    if (pool.length === 10) {
+      partition = GROUP_PARTITIONS[Math.floor(Math.random() * GROUP_PARTITIONS.length)];
+    } else if (pool.length === 8) {
+      const p8 = [[4, 4], [3, 3, 2], [4, 2, 2]];
+      partition = p8[Math.floor(Math.random() * p8.length)];
+    } else if (pool.length === 9) {
+      const p9 = [[3, 3, 3], [4, 3, 2]];
+      partition = p9[Math.floor(Math.random() * p9.length)];
+    } else {
+      partition = [];
+      let rem = pool.length;
+      while (rem > 4) {
+        partition.push(rem === 5 ? 3 : 2);
+        rem -= partition[partition.length - 1];
+      }
+      if (rem > 0) partition.push(rem);
     }
 
     // Pick distinct cozy central courtyard HUDDLE_SPOTS
@@ -1750,6 +1899,7 @@ export function createTheaterplatzFriends(
       mingleGroups = [];
     }
     for (const friend of friends) {
+      if (friend.onStreet) continue;
       const wasSeated = friend.anchorSeated && !friend.moving && friend.mingleState === 'seated';
       const anchor = getAnchorFor(f, friend.index);
       const nextSeated = Boolean(anchor.seated);
@@ -1824,6 +1974,12 @@ export function createTheaterplatzFriends(
 
   const setFormation = (f: ReunionFormation, onSpeak?: (name: string, text: string) => void): void => {
     if (onSpeak) lastOnSpeak = onSpeak;
+    // Always bring any street-strolling friends back so all 10 are present when changing formations!
+    for (const fr of friends) {
+      fr.onStreet = false;
+      fr.streetPauseTimer = 0;
+    }
+    streetRotationTimer = 60 + Math.random() * 20;
     applyFormationTargets(f, false);
     if (f === 'photo') {
       const burstCenter = new THREE.Vector3(-62, 1.9, -348.5);
@@ -1850,24 +2006,26 @@ export function createTheaterplatzFriends(
     lastOnSpeak = onSpeak;
     if (action === 'wave') {
       groupWaveTimer = 2.7;
-      for (const friend of friends) {
-        friend.waveTimer = 2.7 + (friend.index % 3) * 0.14;
-      }
-      sound.playCheersClink();
-      // Compute group centroid for joyous confetti burst
       let cx = 0;
       let cy = 0;
       let cz = 0;
+      let count = 0;
       for (const friend of friends) {
+        if (friend.onStreet) continue;
+        friend.waveTimer = 2.7 + (friend.index % 3) * 0.14;
         cx += friend.pos.x;
         cy += friend.pos.y;
         cz += friend.pos.z;
+        count += 1;
       }
-      const inv = 1 / friends.length;
-      const center = new THREE.Vector3(cx * inv, cy * inv + 2.4, cz * inv);
-      particles.emitConfetti(center);
-      particles.emitConfetti(new THREE.Vector3(center.x - 1.8, center.y + 0.3, center.z));
-      particles.emitConfetti(new THREE.Vector3(center.x + 1.8, center.y + 0.3, center.z));
+      sound.playCheersClink();
+      if (count > 0) {
+        const inv = 1 / count;
+        const center = new THREE.Vector3(cx * inv, cy * inv + 2.4, cz * inv);
+        particles.emitConfetti(center);
+        particles.emitConfetti(new THREE.Vector3(center.x - 1.8, center.y + 0.3, center.z));
+        particles.emitConfetti(new THREE.Vector3(center.x + 1.8, center.y + 0.3, center.z));
+      }
 
       const toast = GROUP_CHEER_TOASTS[cheerCursor % GROUP_CHEER_TOASTS.length];
       cheerCursor += 1;
@@ -1875,12 +2033,13 @@ export function createTheaterplatzFriends(
       return;
     }
 
-    // action === 'banter': launch next hilarious timed comedy skit!
+    // action === 'banter': launch next hilarious timed comedy skit with present friends!
     const skit = COMEDY_SKITS[skitCursor % COMEDY_SKITS.length];
     skitCursor += 1;
     sound.playLaughChime();
 
-    skitQueue = skit.map((line, i) => ({
+    const presentSkit = skit.filter((line) => !friends[line.friendIndex]?.onStreet);
+    skitQueue = (presentSkit.length > 0 ? presentSkit : []).map((line, i) => ({
       friendIndex: line.friendIndex,
       text: line.text,
       delay: i === 0 ? 0 : SKIT_SPACING,
@@ -1899,11 +2058,56 @@ export function createTheaterplatzFriends(
       if (skitQueue.length > 0) {
         skitTimer = skitQueue[0].delay;
       }
+    } else {
+      const fallback = friends.find((fr) => !fr.onStreet);
+      if (fallback) {
+        const line = fallback.profile.lines[fallback.lineCursor % fallback.profile.lines.length];
+        fallback.lineCursor += 1;
+        fallback.talkTimer = 2.3;
+        lastSpeakerIndex = fallback.index;
+        emitSparkle(fallback, 0xfef08a, 10);
+        onSpeak(fallback.profile.name, line);
+      }
     }
     ambientTimer = 9.5;
   };
 
   const getInteractable = (playerPos: THREE.Vector3): Interactable | null => {
+    // Street-strolling Reunion friends come FIRST so Siam can chat with them anywhere on Chemnitz sidewalks!
+    let streetClosest: FriendEntity | null = null;
+    let streetDistSq = 3.8 * 3.8;
+    for (const friend of friends) {
+      if (!friend.onStreet) continue;
+      const dx = playerPos.x - friend.pos.x;
+      const dz = playerPos.z - friend.pos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= streetDistSq) {
+        streetDistSq = dSq;
+        streetClosest = friend;
+      }
+    }
+    if (streetClosest) {
+      const target = streetClosest;
+      return {
+        id: `reunion-street-${target.profile.name.toLowerCase()}`,
+        label: `Chat with ${target.profile.name}`,
+        position: new THREE.Vector3(target.pos.x, target.pos.y + 1.0, target.pos.z),
+        radius: 3.8,
+        active: true,
+        onInteract: () => {
+          target.waveTimer = 2.2;
+          target.talkTimer = 2.6;
+          target.streetPauseTimer = Math.max(target.streetPauseTimer, 3.2);
+          const pool = STREET_LINES_BY_STYLE[target.profile.style];
+          const line = pool[target.streetLineCursor % pool.length];
+          target.streetLineCursor += 1;
+          sound.playLaughChime();
+          emitSparkle(target, 0xfde68a, 10);
+          lastOnSpeak?.(target.profile.name, line);
+        },
+      };
+    }
+
     // Priority interaction near Siam's open seat at the long dining table!
     if (formation === 'cafe') {
       const siamSpot = plaza.siamCafeSpot.pos;
@@ -2824,15 +3028,31 @@ export function createTheaterplatzFriends(
       // Ambient table banter every 7.5–10s (skipped in Mingle so toasts are earshot-only!)
       ambientTimer -= safeDt;
       if (ambientTimer <= 0) {
-        const speaker = friends[ambientCursor % friends.length];
-        ambientCursor += 1;
-        const line = speaker.profile.lines[speaker.lineCursor % speaker.profile.lines.length];
-        speaker.lineCursor += 1;
-        speaker.talkTimer = 2.4;
-        lastSpeakerIndex = speaker.index;
-        emitSparkle(speaker, 0xbae6fd, 6);
-        onSpeak(speaker.profile.name, line);
+        const present = friends.filter((fr) => !fr.onStreet);
+        if (present.length > 0) {
+          const speaker = present[ambientCursor % present.length];
+          ambientCursor += 1;
+          const line = speaker.profile.lines[speaker.lineCursor % speaker.profile.lines.length];
+          speaker.lineCursor += 1;
+          speaker.talkTimer = 2.4;
+          lastSpeakerIndex = speaker.index;
+          emitSparkle(speaker, 0xbae6fd, 6);
+          onSpeak(speaker.profile.name, line);
+        }
         ambientTimer = 7.5 + ((ambientCursor * 1.37) % 2.5);
+      }
+    }
+
+    // Natural street-excursion rotation when Siam is outside Theaterplatz
+    if (!inPlaza && formation !== 'photo' && getStreetNames().length === 0) {
+      streetRotationTimer -= safeDt;
+      if (streetRotationTimer <= 0) {
+        const pickPool = friends.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+        pickPool.forEach((fr, idx) => sendFriendToStreet(fr, idx));
+        if (formation === 'roam') {
+          initRandomMingleGroups(false);
+        }
+        streetRotationTimer = 60 + Math.random() * 20;
       }
     }
 
@@ -2840,10 +3060,12 @@ export function createTheaterplatzFriends(
     if (formation === 'cafe' && inPlaza) {
       cafeMingleCooldown -= safeDt;
       if (cafeMingleCooldown <= 0) {
-        const activeMinglers = friends.filter((fr) => fr.mingleState !== 'seated').length;
+        const activeMinglers = friends.filter(
+          (fr) => !fr.onStreet && fr.mingleState !== 'seated'
+        ).length;
         if (activeMinglers < MAX_CAFE_MINGLERS) {
           const seatedPool = friends.filter(
-            (fr) => fr.anchorSeated && fr.mingleState === 'seated' && !fr.moving
+            (fr) => !fr.onStreet && fr.anchorSeated && fr.mingleState === 'seated' && !fr.moving
           );
           if (seatedPool.length > 0) {
             const chosen = seatedPool[Math.floor(Math.random() * seatedPool.length)];
@@ -2982,6 +3204,58 @@ export function createTheaterplatzFriends(
       if (friend.pairListenCooldown > 0) {
         friend.pairListenCooldown = Math.max(0, friend.pairListenCooldown - safeDt);
       }
+      if (friend.streetGreetCooldown > 0) {
+        friend.streetGreetCooldown = Math.max(0, friend.streetGreetCooldown - safeDt);
+      }
+
+      if (friend.onStreet) {
+        const route = STREET_ROUTES[friend.streetRouteIndex % STREET_ROUTES.length];
+        const pdx = playerPos.x - friend.pos.x;
+        const pdz = playerPos.z - friend.pos.z;
+        const pDist = Math.hypot(pdx, pdz);
+
+        if (pDist <= 5.2) {
+          friend.moving = false;
+          friend.targetYaw = Math.atan2(-pdx, -pdz);
+          friend.yaw = lerpAngle(friend.yaw, friend.targetYaw, 1 - Math.exp(-7 * safeDt));
+          friend.waveTimer = Math.max(friend.waveTimer, 1.2);
+          if (friend.streetGreetCooldown <= 0 && playerApproachToastCooldown <= 0) {
+            friend.streetGreetCooldown = 14.0;
+            playerApproachToastCooldown = 3.2;
+            const pool = STREET_LINES_BY_STYLE[friend.profile.style];
+            const line = pool[friend.streetLineCursor % pool.length];
+            friend.streetLineCursor += 1;
+            sound.playLaughChime();
+            emitSparkle(friend, 0xfde68a, 8);
+            onSpeak(friend.profile.name, line);
+          }
+        } else if (friend.streetPauseTimer > 0) {
+          friend.streetPauseTimer -= safeDt;
+          friend.moving = false;
+        } else {
+          const speed = 1.85;
+          friend.moving = true;
+          friend.pos.x = THREE.MathUtils.lerp(friend.pos.x, route.x, 1 - Math.exp(-4 * safeDt));
+          friend.pos.z += friend.streetDir * speed * safeDt;
+          friend.pos.y = route.y;
+          friend.walkCycle += safeDt * (speed * 2.15);
+
+          if (friend.pos.z <= route.minZ) {
+            friend.pos.z = route.minZ;
+            friend.streetDir = 1;
+            friend.streetPauseTimer = 2.5 + Math.random() * 2.0;
+          } else if (friend.pos.z >= route.maxZ) {
+            friend.pos.z = route.maxZ;
+            friend.streetDir = -1;
+            friend.streetPauseTimer = 2.5 + Math.random() * 2.0;
+          }
+          friend.targetYaw = friend.streetDir < 0 ? 0 : Math.PI;
+          friend.yaw = lerpAngle(friend.yaw, friend.targetYaw, 1 - Math.exp(-7.5 * safeDt));
+        }
+
+        animateFriend(friend, elapsed, playerPos);
+        continue;
+      }
 
       if (formation === 'roam') {
         const pdx = playerPos.x - friend.pos.x;
@@ -3092,8 +3366,10 @@ export function createTheaterplatzFriends(
 
       for (let i = 0; i < friends.length; i++) {
         const a = friends[i];
+        if (a.onStreet) continue;
         for (let j = i + 1; j < friends.length; j++) {
           const b = friends[j];
+          if (b.onStreet) continue;
           let dx = b.pos.x - a.pos.x;
           let dz = b.pos.z - a.pos.z;
           let dist = Math.hypot(dx, dz);
@@ -3145,6 +3421,7 @@ export function createTheaterplatzFriends(
       friend.group.position.copy(friend.pos);
       friend.group.rotation.y = friend.yaw;
       const isSeatedPose =
+        !friend.onStreet &&
         (friend.anchorSeated || formation === 'photo') &&
         !friend.moving;
       const targetBadgeY = isSeatedPose ? SEATED_BADGE_Y : BADGE_Y;
@@ -3158,14 +3435,25 @@ export function createTheaterplatzFriends(
     groupWaveTimer = 0;
     ambientTimer = 7.8;
     cafeMingleCooldown = 10.5 + Math.random() * 3.5;
+    streetRotationTimer = 60 + Math.random() * 20;
     pairChatToastCooldown = 0;
     playerApproachToastCooldown = 0;
     lastSpeakerIndex = -1;
+    for (const f of friends) {
+      f.onStreet = false;
+      f.streetPauseTimer = 0;
+      f.streetGreetCooldown = 0;
+    }
     applyFormationTargets('cafe', true);
+    // Start with Rajeet (Kiosk East) & Aurpy (Der Nischel West) strolling Chemnitz streets!
+    if (friends[4]) sendFriendToStreet(friends[4], 0);
+    if (friends[3]) sendFriendToStreet(friends[3], 1);
   };
 
-  // Spawn all 10 friends immediately seated cleanly at the Long Table ('cafe' mode)!
+  // Spawn Theaterplatz crew at the Long Table, with Rajeet & Aurpy out on Chemnitz streets!
   applyFormationTargets('cafe', true);
+  if (friends[4]) sendFriendToStreet(friends[4], 0);
+  if (friends[3]) sendFriendToStreet(friends[3], 1);
 
   return {
     group,
@@ -3173,6 +3461,8 @@ export function createTheaterplatzFriends(
     cycleFormation,
     setFormation,
     triggerAction,
+    recallAll,
+    getStreetNames,
     getInteractable,
     update,
     reset,

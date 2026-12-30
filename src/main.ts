@@ -132,7 +132,8 @@ function getActiveLocation(): QuickTravelTarget {
 }
 
 const HOME_MAIL_NOTES = [
-  { title: 'WG Mailbox • Str. 4', msg: 'Reminder: TU Chemnitz lecture starts soon — grab a coffee!' },
+  { title: '5. OG links • No Elevator', msg: 'Leg day completed just getting down the stairs — grab a Kaffee at Kiosk!' },
+  { title: 'WG Mailbox • Str. 4', msg: 'Reminder: TU Chemnitz lecture starts soon — flatmate Foyez is probably by ALDI!' },
   { title: 'CVAG Newsletter', msg: 'Line C11 runs every 5 min from Haltestelle Zentrum to Campus.' },
   { title: 'Postcard from Kappel', msg: 'Mahlzeit Siam! Don’t forget to visit Der Nischel & Roter Turm!' },
 ];
@@ -330,7 +331,17 @@ function handleReunionAction(action: ReunionAction): void {
 
   if (action === 'photo-mode') {
     photoMode = !photoMode;
+    if (photoMode) {
+      reunion.recallAll();
+    }
     hud.showToast(photoMode ? 'Photo Mode' : 'Photo Mode Off', photoMode ? 'Drag to frame • Click Snap PNG!' : 'HUD restored', 1.8);
+    return;
+  }
+
+  if (action === 'recall') {
+    reunion.recallAll((speaker, text) => {
+      hud.showToast(speaker, text, 3.6);
+    });
     return;
   }
 
@@ -1003,6 +1014,8 @@ function animate(now: number): void {
     reunionFormation: reunion.getFormation(),
     photoMode,
     activeLocation: getActiveLocation(),
+    squadStreetCount: squad.getStreetNames().length,
+    reunionStreetCount: reunion.getStreetNames().length,
   });
   mobileControls.update({
     visible: (state === 'RUSH' || state === 'FREEROAM') && !photoMode,
@@ -1021,6 +1034,7 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   bench: { x: -11.4, z: 9.2, yaw: Math.PI / 2, cYaw: -1.15, cPitch: 0.22, cDist: 5.2 },
   mailbox: { x: -14.1, z: 1.1, yaw: Math.PI / 2, cYaw: 0.4, cPitch: 0.25, cDist: 7.2 },
   aldi: { x: 11.2, z: -42, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.18, cDist: 14.5 },
+  'street-walk': { x: -4.0, z: -42, yaw: 0, cYaw: 0.2, cPitch: 0.22, cDist: 16.0 },
   pylon: { x: 9.1, z: -26, yaw: 0, cYaw: 0.22, cPitch: 0.15, cDist: 8.8 },
   kiosk: { x: 8.8, z: -105, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 12.2 },
   tram: { x: -9.2, z: -168, yaw: 0, cYaw: -0.25, cPitch: 0.16, cDist: 7.8 },
@@ -1065,6 +1079,12 @@ if (initialView && qaViews[initialView]) {
   qaApi.startFreeRoam();
   qaApi.teleport(v.x, v.z, v.yaw);
   qaApi.setCamera(v.cYaw, v.cPitch, v.cDist);
+  if (initialView === 'squad') {
+    squad.recallAll();
+  }
+  if (initialView === 'theaterplatz' || initialView === 'reunion-mingle' || initialView === 'reunion-photo') {
+    reunion.recallAll();
+  }
   if (initialView === 'reunion-photo') {
     reunion.setFormation('photo');
     // Pre-warm friends cleanly from the long dining table onto the Opernhaus steps
