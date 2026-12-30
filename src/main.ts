@@ -105,10 +105,10 @@ const MENSA_MENUS = [
   'Coffee bar open — Espresso €1.10 with TUC student card.',
 ];
 const BENCHES = [
-  { id: 'bench-home', name: 'Courtyard Bench', pos: new THREE.Vector3(-12.6, 0.16, 9.2), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(0.08, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
-  { id: 'bench-nischel-1', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -195), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(0.08, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
-  { id: 'bench-nischel-2', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -215), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(0.08, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
-  { id: 'bench-turm', name: 'Roter Turm Bench', pos: new THREE.Vector3(13.2, 0.16, -238), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(-0.08, 0, 0), standOffset: new THREE.Vector3(-1.15, 0, 0) },
+  { id: 'bench-home', name: 'Courtyard Bench', pos: new THREE.Vector3(-12.6, 0.16, 9.2), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-nischel-1', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -195), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-nischel-2', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -215), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-turm', name: 'Roter Turm Bench', pos: new THREE.Vector3(13.2, 0.16, -238), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(-0.14, 0, 0), standOffset: new THREE.Vector3(-1.15, 0, 0) },
 ];
 const MAILBOX_POS = new THREE.Vector3(-14.1, 0.16, 1.1);
 const ALDI_DOOR_POS = new THREE.Vector3(12.2, 0.16, -42);
@@ -684,6 +684,7 @@ requestAnimationFrame(animate);
 // Minimal QA helper for inspecting 3D signs and [E] interactions up close
 const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number; cPitch: number; cDist: number }> = {
   home: { x: -9.5, z: 4, yaw: 0, cYaw: 0.08, cPitch: 0.14, cDist: 9.2 },
+  bench: { x: -11.4, z: 9.2, yaw: Math.PI / 2, cYaw: -1.15, cPitch: 0.22, cDist: 5.2 },
   mailbox: { x: -14.1, z: 1.1, yaw: Math.PI / 2, cYaw: 0.4, cPitch: 0.25, cDist: 7.2 },
   aldi: { x: 11.2, z: -42, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.18, cDist: 14.5 },
   pylon: { x: 9.1, z: -26, yaw: 0, cYaw: 0.22, cPitch: 0.15, cDist: 8.8 },

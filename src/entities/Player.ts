@@ -614,6 +614,7 @@ export class Player {
     this.currentSpeed = 0;
     this.grounded = true;
     this.coyoteTimer = 0;
+    this.bodyLeanGroup.rotation.set(0, 0, 0);
     if (sitting) {
       if (this.onBike) {
         this.bikeGroup.visible = false;
@@ -717,17 +718,18 @@ export class Player {
     }
 
     if (this.sitting) {
+      this.bodyLeanGroup.rotation.set(0, 0, 0);
       this.characterGroup.position.y = -0.22;
       this.torsoPivot.rotation.set(Math.sin(elapsed * 1.4) * 0.025, 0, 0);
       this.headPivot.rotation.set(0.04, Math.sin(elapsed * 0.7) * 0.14, 0);
-      this.leftLegPivot.rotation.set(1.35, 0, 0);
-      this.rightLegPivot.rotation.set(1.35, 0, 0);
-      this.leftKneePivot.rotation.set(-1.35, 0, 0);
-      this.rightKneePivot.rotation.set(-1.35, 0, 0);
-      this.leftArmPivot.rotation.set(0.28, 0, 0.12);
-      this.rightArmPivot.rotation.set(0.28, 0, -0.12);
-      this.leftForearmPivot.rotation.set(0.65, 0, 0);
-      this.rightForearmPivot.rotation.set(0.65, 0, 0);
+      this.leftLegPivot.rotation.set(1.48, 0, 0);
+      this.rightLegPivot.rotation.set(1.48, 0, 0);
+      this.leftKneePivot.rotation.set(-1.48, 0, 0);
+      this.rightKneePivot.rotation.set(-1.48, 0, 0);
+      this.leftArmPivot.rotation.set(0.22, 0, 0.1);
+      this.rightArmPivot.rotation.set(0.22, 0, -0.1);
+      this.leftForearmPivot.rotation.set(0.72, 0, 0);
+      this.rightForearmPivot.rotation.set(0.72, 0, 0);
       this.nameBadge.position.y = 2.02;
       this.lastJumpHeld = input.jump;
       return;
