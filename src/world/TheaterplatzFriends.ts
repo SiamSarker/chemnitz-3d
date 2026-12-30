@@ -93,16 +93,16 @@ const FOUNTAIN_SAFE_RADIUS = 2.95;
 const FOUNTAIN_STEER_RADIUS = 3.55;
 const FOUNTAIN_DETOUR_RADIUS = 4.05;
 
-// Long Mess-Hall / Biergarten Dining Table clearance box
-const TABLE_MIN_X = -68.8;
-const TABLE_MAX_X = -55.2;
-const TABLE_MIN_Z = -319.2;
-const TABLE_MAX_Z = -315.8;
-const TABLE_CENTER_Z = (TABLE_MIN_Z + TABLE_MAX_Z) * 0.5; // -317.5
-const NORTH_CLEAR_Z = -319.8;
-const SOUTH_CLEAR_Z = -315.0;
-const WEST_CLEAR_X = -69.8;
-const EAST_CLEAR_X = -54.2;
+// Long Two-Sided Dining Table clearance box (centered at x = -62.0, z = -320.2)
+const TABLE_MIN_X = -68.0;
+const TABLE_MAX_X = -56.0;
+const TABLE_MIN_Z = -321.1;
+const TABLE_MAX_Z = -319.3;
+const TABLE_CENTER_Z = (TABLE_MIN_Z + TABLE_MAX_Z) * 0.5; // -320.2
+const NORTH_CLEAR_Z = -322.5;
+const SOUTH_CLEAR_Z = -317.8;
+const WEST_CLEAR_X = -69.2;
+const EAST_CLEAR_X = -54.8;
 
 const WALK_SPEED = 5.2;
 const INTERACT_RADIUS = 3.6;

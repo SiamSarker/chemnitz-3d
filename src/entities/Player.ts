@@ -306,13 +306,14 @@ export class Player {
     this.rightForearmPivot = rightArm.forearmPivot;
 
     // Stylized mobile smartphone prop (shown only during selfieMode)
+    // Stands strictly portrait-upright when right arm is outstretched forward
     this.selfiePhoneGroup = new THREE.Group();
-    this.selfiePhoneGroup.position.set(0, -0.34, -0.04);
-    this.selfiePhoneGroup.rotation.set(-1.35, 0, 0);
+    this.selfiePhoneGroup.position.set(0, -0.35, -0.04);
+    this.selfiePhoneGroup.rotation.set(-1.62, 0.12, 0);
     this.selfiePhoneGroup.visible = false;
     addMesh(
       this.selfiePhoneGroup,
-      new THREE.BoxGeometry(0.115, 0.215, 0.022),
+      new THREE.BoxGeometry(0.14, 0.26, 0.026),
       frameDarkMat,
       0,
       0,
@@ -324,19 +325,37 @@ export class Player {
       emissiveIntensity: 0.95,
       roughness: 0.15,
     });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.185), phoneScreenMat);
-    screen.position.set(0, 0, 0.012);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.118, 0.232), phoneScreenMat);
+    screen.position.set(0, 0, 0.014);
     this.selfiePhoneGroup.add(screen);
-    // Tiny rear camera module facing forward toward the selfie camera
+    // Rear triple-camera island facing forward toward the selfie camera (-Z)
+    const camIslandMat = makeMat(0x090d14, { roughness: 0.28, metalness: 0.35 });
+    const camLensRingMat = makeMat(0x334155, { roughness: 0.22, metalness: 0.72 });
     addMesh(
       this.selfiePhoneGroup,
-      new THREE.BoxGeometry(0.045, 0.048, 0.012),
-      makeMat(0x090d14, { roughness: 0.3 }),
-      -0.024,
-      0.068,
-      -0.014,
+      new THREE.BoxGeometry(0.056, 0.072, 0.014),
+      camIslandMat,
+      -0.028,
+      0.078,
+      -0.016,
       false
     );
+    for (const [lx, ly] of [
+      [-0.038, 0.095],
+      [-0.038, 0.064],
+      [-0.016, 0.08],
+    ]) {
+      const lens = addMesh(
+        this.selfiePhoneGroup,
+        new THREE.CylinderGeometry(0.011, 0.011, 0.012, 8),
+        camLensRingMat,
+        lx,
+        ly,
+        -0.022,
+        false
+      );
+      lens.rotation.x = Math.PI / 2;
+    }
     this.rightForearmPivot.add(this.selfiePhoneGroup);
 
     // --- Head, Hair, Eyes & Glasses ---
@@ -805,19 +824,19 @@ export class Player {
     if (this.selfieMode) {
       this.bodyLeanGroup.rotation.set(0, 0, 0);
       this.characterGroup.position.y = Math.sin(elapsed * 2.0) * 0.014;
-      // Confident slight selfie stance leaning subtly in
-      this.torsoPivot.rotation.set(-0.06, 0.14, -0.04);
-      this.headPivot.rotation.set(-0.06, -0.08, 0.1 + Math.sin(elapsed * 2.2) * 0.04);
+      // Confident slight selfie stance leaning subtly in toward the lens
+      this.torsoPivot.rotation.set(-0.06, -0.06, -0.04);
+      this.headPivot.rotation.set(-0.04, 0.06, -0.07 + Math.sin(elapsed * 2.2) * 0.025);
       // Slight relaxed stance legs
       this.leftLegPivot.rotation.set(0.08, 0, -0.06);
       this.rightLegPivot.rotation.set(-0.06, 0, 0.06);
       this.leftKneePivot.rotation.set(-0.12, 0, 0);
       this.rightKneePivot.rotation.set(-0.06, 0, 0);
-      // Right arm outstretched straight forward holding the smartphone!
-      this.rightArmPivot.rotation.set(1.68, -0.14, 0.16);
-      this.rightForearmPivot.rotation.set(0.24, 0, 0);
-      // Left arm raised high in a friendly peace/wave salute!
-      this.leftArmPivot.rotation.set(0.35, 0, -2.28 + Math.sin(elapsed * 5.0) * 0.18);
+      // Right arm outstretched forward (screen-left!) holding upright smartphone
+      this.rightArmPivot.rotation.set(1.62, -0.18, 0.14);
+      this.rightForearmPivot.rotation.set(0.06, 0, 0);
+      // Left arm raised high in a friendly wave!
+      this.leftArmPivot.rotation.set(0.32, 0, -2.25 + Math.sin(elapsed * 4.8) * 0.16);
       this.leftForearmPivot.rotation.set(0.28, 0, 0);
       this.nameBadge.position.y = 2.34;
       this.lastJumpHeld = input.jump;

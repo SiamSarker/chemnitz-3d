@@ -309,14 +309,14 @@ function quickTravel(target: QuickTravelTarget): void {
     cameraController.setAngles(-1.57, 0.28, 10.6);
     hud.showToast('TU Chemnitz Campus', 'Feuer & Chill circle with Foyez, Jami, Mehedi, Sunny & Masud!', 3.2);
   } else {
-    player.position.set(-62.45, getCombinedGroundHeight(-62.45, -318.2), -318.2);
+    player.position.set(-63.1, getCombinedGroundHeight(-63.1, -322.6), -322.6);
     player.yaw = Math.PI;
     player.group.rotation.y = Math.PI;
     player.velocity.set(0, 0, 0);
-    cameraController.setAngles(-0.28, 0.17, 10.6);
+    cameraController.setAngles(0.72, 0.3, 11.8);
     hud.showToast(
       'Theaterplatz Long Table',
-      'Press [E] to sit next to Rajeet! Mahi & Shakil • Jobayer, Mizan & Swapnil • Aurpy taking photos!',
+      'Press [E] to sit beside Rajeet! North & South benches face each other • Aurpy snapping photos!',
       4.2
     );
   }
@@ -345,18 +345,18 @@ function handleReunionAction(action: ReunionAction): void {
       const sp = theaterplatz.siamPhotoSpot;
       player.setSelfieMode(true, sp.pos, sp.yaw);
       cameraController.setSelfieCamera(
-        new THREE.Vector3(-57.3, 2.38, -341.0),
-        new THREE.Vector3(-62.2, 1.48, -347.8)
+        new THREE.Vector3(-65.0, 2.22, -340.6),
+        new THREE.Vector3(-61.9, 1.48, -347.8)
       );
     } else if (next === 'cafe') {
       player.setSelfieMode(false);
       cameraController.setMode('PLAY');
       const sc = theaterplatz.siamCafeSpot;
-      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -318.2), -318.2);
+      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -322.6), -322.6);
       player.yaw = sc.yaw;
       player.group.rotation.y = sc.yaw;
       player.velocity.set(0, 0, 0);
-      cameraController.setAngles(-0.28, 0.17, 10.6);
+      cameraController.setAngles(0.72, 0.3, 11.8);
     } else {
       player.setSelfieMode(false);
       cameraController.setMode('PLAY');
@@ -733,10 +733,10 @@ function computeActiveInteractable(): Interactable | null {
       consider({
         ...reunionInt,
         onInteract: () => {
-          benchStandPos.set(-62.45, 0.16, -318.0);
+          benchStandPos.set(-63.1, 0.16, -322.6);
           player.setSitting(true, theaterplatz.siamCafeSpot.pos, theaterplatz.siamCafeSpot.yaw);
           cameraController.setMode('PLAY');
-          cameraController.setAngles(-0.28, 0.17, 10.6);
+          cameraController.setAngles(0.72, 0.3, 11.8);
           sound.playCheersClink();
           hud.showToast(
             'Theaterplatz Table',
@@ -977,8 +977,8 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   bib: { x: 12.5, z: -305, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 14.0 },
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
   squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
-  theaterplatz: { x: -62.45, z: -318.2, yaw: Math.PI, cYaw: -0.28, cPitch: 0.17, cDist: 10.6 },
-  'reunion-photo': { x: -58.3, z: -343.6, yaw: Math.PI - 0.36, cYaw: 0, cPitch: 0.06, cDist: 16.4 },
+  theaterplatz: { x: -63.1, z: -322.6, yaw: Math.PI, cYaw: 0.72, cPitch: 0.3, cDist: 11.8 },
+  'reunion-photo': { x: -64.9, z: -343.4, yaw: Math.PI - 0.14, cYaw: 0, cPitch: 0.06, cDist: 16.4 },
 };
 
 const qaApi = {
@@ -1019,8 +1019,8 @@ if (initialView && qaViews[initialView]) {
     const sp = theaterplatz.siamPhotoSpot;
     player.setSelfieMode(true, sp.pos, sp.yaw);
     cameraController.setSelfieCamera(
-      new THREE.Vector3(-57.3, 2.38, -341.0),
-      new THREE.Vector3(-62.2, 1.48, -347.8)
+      new THREE.Vector3(-65.0, 2.22, -340.6),
+      new THREE.Vector3(-61.9, 1.48, -347.8)
     );
   }
 }

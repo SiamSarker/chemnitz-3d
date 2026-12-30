@@ -1378,7 +1378,6 @@ function buildLongDiningPavilion(
   const timberPostMat = stdMat(0x633f24, 0.88, 0.02);
   const ironMat = stdMat(0x25282e, 0.48, 0.62);
   const stoneBaseMat = stdMat(0x88847c, 0.9, 0.04);
-  const wireMat = new THREE.MeshBasicMaterial({ color: 0x22252a });
   const bulbMat = makeGlowMat(nightGlows, 0xfff3c4, 0xffbe5c, 2.8, 0.35, 0.16);
   const ceramicCream = stdMat(0xf5efe2, 0.52, 0.05);
   const ceramicSlate = stdMat(0xdce3e8, 0.55, 0.06);
@@ -1407,7 +1406,7 @@ function buildLongDiningPavilion(
   const inkLineMat = stdMat(0x5a6573, 0.9, 0.0);
   const penMat = stdMat(0x1f3a60, 0.35, 0.45);
 
-  // 1) Open-Front L-Shaped Rustic Oak Dining Table (all faces visible from front!)
+  // 1) Classic Two-Sided Long Rustic Oak Dining Table (facing each other across the table!)
   // Main table: length 11.4m (x ∈ [-67.7, -56.3]), width 1.35m, centered at local z=0 (world -320.2)
   const tableLen = 11.4;
   const tableW = 1.35;
@@ -1455,71 +1454,45 @@ function buildLongDiningPavilion(
   stretcher.position.set(0, 0.24, 0);
   pavilion.add(stretcher);
 
-  // East Wing Return Table for Jobayer, Mizan & Swapnil (local x = 5.45, z ∈ [0.6, 4.8])
-  const wingLen = 4.4;
-  const wingW = 1.05;
-  const wingX = 5.45;
-  const wingZ = 2.75;
-  const wingTop = makeBox(wingW, tableThick, wingLen, oakTopMat);
-  wingTop.position.set(wingX, tableTopY - tableThick / 2, wingZ);
-  pavilion.add(wingTop);
-  for (const wz of [1.1, 4.4]) {
-    const wLeg = makeBox(0.08, legH, 0.08, ironMat);
-    wLeg.position.set(wingX, legH / 2, wz);
-    pavilion.add(wLeg);
-    const wFoot = makeBox(0.86, 0.04, 0.12, ironMat);
-    wFoot.position.set(wingX, 0.02, wz);
-    pavilion.add(wFoot);
-  }
-
-  // Table colliders ONLY (no bench colliders so sitting/standing is effortless)
+  // Single table collider ONLY (no bench colliders so sitting/standing is effortless)
   addCollider(colliders, centerX, centerZ, tableLen, tableW + 0.05, 1.1);
-  addCollider(colliders, centerX + wingX, centerZ + wingZ, wingW + 0.05, wingLen, 1.1);
 
-  // 2) Open-Front Long North Bench + East Wing Bench (no backrests, all faces open to front camera!)
+  // 2) Matching Two-Sided Long Oak Benches (backless, facing each other!)
   const benchLen = 11.4;
   const benchDepth = 0.44;
   const benchTopY = 0.46;
   const benchThick = 0.07;
-  // Main North Bench (local z = -1.25 -> world z = -321.45)
   const bPlankW = (benchDepth - 0.02) / 2;
-  for (let i = 0; i < 2; i++) {
-    const plank = makeBox(
-      benchLen,
-      benchThick,
-      bPlankW,
-      i === 0 ? oakTopMat : oakPlankAltMat
-    );
-    plank.position.set(
-      0,
-      benchTopY - benchThick / 2,
-      -1.25 + (i === 0 ? -bPlankW / 2 - 0.01 : bPlankW / 2 + 0.01)
-    );
-    pavilion.add(plank);
-  }
   const bLegH = benchTopY - benchThick;
-  for (const bx of [-4.8, -1.6, 1.6, 4.8]) {
-    for (const lz of [-0.14, 0.14]) {
-      const leg = makeBox(0.055, bLegH, 0.055, ironMat);
-      leg.position.set(bx, bLegH / 2, -1.25 + lz);
-      pavilion.add(leg);
-    }
-    const bTie = makeBox(0.05, 0.04, 0.34, ironMat);
-    bTie.position.set(bx, 0.14, -1.25);
-    pavilion.add(bTie);
-  }
-  const bRail = makeBox(9.65, 0.045, 0.05, ironMat);
-  bRail.position.set(0, 0.14, -1.25);
-  pavilion.add(bRail);
 
-  // East Wing Bench (local x = 6.65 -> world x = -55.35, z ∈ [0.6, 4.6])
-  const eBench = makeBox(0.44, benchThick, 4.1, oakTopMat);
-  eBench.position.set(6.65, benchTopY - benchThick / 2, 2.75);
-  pavilion.add(eBench);
-  for (const wz of [1.2, 4.3]) {
-    const eLeg = makeBox(0.32, bLegH, 0.06, ironMat);
-    eLeg.position.set(6.65, bLegH / 2, wz);
-    pavilion.add(eLeg);
+  for (const benchZ of [-1.25, 1.25]) {
+    for (let i = 0; i < 2; i++) {
+      const plank = makeBox(
+        benchLen,
+        benchThick,
+        bPlankW,
+        i === 0 ? oakTopMat : oakPlankAltMat
+      );
+      plank.position.set(
+        0,
+        benchTopY - benchThick / 2,
+        benchZ + (i === 0 ? -bPlankW / 2 - 0.01 : bPlankW / 2 + 0.01)
+      );
+      pavilion.add(plank);
+    }
+    for (const bx of [-4.8, -1.6, 1.6, 4.8]) {
+      for (const lz of [-0.14, 0.14]) {
+        const leg = makeBox(0.055, bLegH, 0.055, ironMat);
+        leg.position.set(bx, bLegH / 2, benchZ + lz);
+        pavilion.add(leg);
+      }
+      const bTie = makeBox(0.05, 0.04, 0.34, ironMat);
+      bTie.position.set(bx, 0.14, benchZ);
+      pavilion.add(bTie);
+    }
+    const bRail = makeBox(9.65, 0.045, 0.05, ironMat);
+    bRail.position.set(0, 0.14, benchZ);
+    pavilion.add(bRail);
   }
 
   // 3) Table-Top Props (flush on y = tableTopY = 0.78)
@@ -1588,25 +1561,24 @@ function buildLongDiningPavilion(
     });
   };
 
-  // 5 North Bench mugs (shifted slightly beside laptop/notebook for Rajeet & Anas)
+  // 5 North Bench mugs (Anas, Sooha, Siam, Rajeet, Mahi, Shakil)
   const northMugs: [number, number, number][] = [
-    [-4.12, -0.42, 0], // Anas (offset from open notebook at -4.6)
-    [-2.3, -0.42, 1], // Sooha
-    [0.52, -0.42, 2], // Rajeet (offset from open laptop at 0.0)
-    [2.3, -0.42, 3], // Shakil
-    [4.6, -0.42, 0], // Swapnil
+    [-3.95, -0.42, 0], // Anas (offset from open notebook at -4.4)
+    [-2.9, -0.42, 1], // Sooha
+    [-1.1, -0.42, 0], // Siam
+    [1.0, -0.42, 2], // Rajeet (offset from open laptop at 0.5)
+    [2.2, -0.42, 3], // Mahi
+    [3.7, -0.42, 1], // Shakil
   ];
   for (const [mx, mz, idx] of northMugs) {
     addMug(mx, mz, idx, Math.PI * 0.25);
   }
-  // 6 South Bench mugs
+  // 4 South Bench mugs (Jannatul, Jobayer, Mizan, Swapnil)
   const southMugs: [number, number, number][] = [
-    [-5.25, 0.42, 1], // Aurpy
-    [-3.15, 0.42, 2], // Jannatul
-    [-1.05, 0.42, 0], // Siam
-    [1.05, 0.42, 3], // Mahi
-    [3.15, 0.42, 1], // Jobayer
-    [5.25, 0.42, 2], // Mizan
+    [-3.4, 0.42, 2], // Jannatul
+    [-0.8, 0.42, 1], // Jobayer
+    [0.9, 0.42, 2], // Mizan
+    [2.6, 0.42, 0], // Swapnil
   ];
   for (const [mx, mz, idx] of southMugs) {
     addMug(mx, mz, idx, -Math.PI * 0.25);
@@ -1718,9 +1690,9 @@ function buildLongDiningPavilion(
     speed: 0.36,
   });
 
-  // Rajeet's glowing open silver laptop right in front of Siam & Rajeet (local x = 1.0, z = -0.38)
+  // Rajeet's glowing open silver laptop right in front of Rajeet (local x = 0.5, z = -0.38)
   const laptop = new THREE.Group();
-  laptop.position.set(1.0, tableTopY, -0.38);
+  laptop.position.set(0.5, tableTopY, -0.38);
   const lapBase = makeBox(0.36, 0.018, 0.25, laptopSilver);
   lapBase.position.y = 0.009;
   laptop.add(lapBase);
@@ -1746,10 +1718,9 @@ function buildLongDiningPavilion(
   laptop.add(lidPivot);
   pavilion.add(laptop);
 
-  // Anas's open notebook & pen in front of his North Bench seat
-  // (world x = -66.6, z = -317.88 -> local x = -4.6, z = -0.38)
+  // Anas's open notebook & pen in front of his North Bench seat (local x = -4.4, z = -0.38)
   const notebook = new THREE.Group();
-  notebook.position.set(-4.6, tableTopY, -0.38);
+  notebook.position.set(-4.4, tableTopY, -0.38);
   notebook.rotation.y = 0.08;
   const cover = makeBox(0.36, 0.01, 0.25, coverMat);
   cover.position.y = 0.005;
@@ -1778,16 +1749,17 @@ function buildLongDiningPavilion(
   notebook.add(pen);
   pavilion.add(notebook);
 
-  // 4) Timber Pavilion Corner Posts (world x = -69.6 / -54.4, z = -320.4 / -314.6, height 3.85m)
+  // 4) Tall Timber Corner Posts (4.9m) with Clean High Globe Lanterns — zero low hanging wires!
   const postX = 7.6;
   const postZ = 2.9;
-  const postH = 3.85;
+  const postH = 4.9;
   const postCorners: [number, number][] = [
     [-postX, -postZ],
     [postX, -postZ],
     [-postX, postZ],
     [postX, postZ],
   ];
+  const lanternGlobeGeo = new THREE.IcosahedronGeometry(0.24, 1);
   for (const [px, pz] of postCorners) {
     const base = makeBox(0.38, 0.22, 0.38, stoneBaseMat);
     base.position.set(px, 0.11, pz);
@@ -1797,53 +1769,35 @@ function buildLongDiningPavilion(
     post.position.set(px, 0.22 + (postH - 0.22) / 2, pz);
     pavilion.add(post);
 
-    const cap = makeBox(0.36, 0.12, 0.36, ironMat);
+    const cap = makeBox(0.38, 0.12, 0.38, ironMat);
     cap.position.set(px, postH + 0.02, pz);
     pavilion.add(cap);
+
+    // Clean warm glowing globe lantern perched atop each tall corner post
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.1, 0.14, 8),
+      brassMat
+    );
+    collar.position.set(px, postH + 0.14, pz);
+    pavilion.add(collar);
+
+    const globe = new THREE.Mesh(lanternGlobeGeo, bulbMat);
+    globe.position.set(px, postH + 0.4, pz);
+    pavilion.add(globe);
+
+    const hat = new THREE.Mesh(
+      new THREE.ConeGeometry(0.22, 0.16, 8),
+      ironMat
+    );
+    hat.position.set(px, postH + 0.66, pz);
+    pavilion.add(hat);
 
     addCollider(colliders, centerX + px, centerZ + pz, 0.36, 0.36, postH);
   }
 
-  // Sagging overhead warm glowing fairy lights
-  const lightSpans: [[number, number], [number, number], number][] = [
-    [postCorners[0], postCorners[1], 0.52], // north edge
-    [postCorners[2], postCorners[3], 0.52], // south edge
-    [postCorners[0], postCorners[2], 0.34], // west edge
-    [postCorners[1], postCorners[3], 0.34], // east edge
-    [postCorners[0], postCorners[3], 0.62], // diagonal X
-    [postCorners[1], postCorners[2], 0.62], // diagonal X
-    [[-postX, 0], [postX, 0], 0.45], // centerline over table
-  ];
-  const bulbGeo = new THREE.IcosahedronGeometry(0.072, 0);
-  for (const [[x1, z1], [x2, z2], sagAmt] of lightSpans) {
-    const pts: THREE.Vector3[] = [];
-    const segs = 10;
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs;
-      const sag = Math.sin(t * Math.PI) * sagAmt;
-      const p = new THREE.Vector3(
-        x1 + (x2 - x1) * t,
-        postH - 0.06 - sag,
-        z1 + (z2 - z1) * t
-      );
-      pts.push(p);
-      if (i > 0 && i < segs) {
-        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-        bulb.position.set(p.x, p.y - 0.075, p.z);
-        pavilion.add(bulb);
-      }
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const wire = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 12, 0.015, 4, false),
-      wireMat
-    );
-    pavilion.add(wire);
-  }
-
-  // Cozy warm overhead point light (brighter at night)
-  const overheadLight = new THREE.PointLight(0xffb85c, 0.45, 18, 1.5);
-  overheadLight.position.set(0, 3.15, 0);
+  // Soft high warm point light (unobstructed view across entire table & Opernhaus!)
+  const overheadLight = new THREE.PointLight(0xffb85c, 0.45, 22, 1.5);
+  overheadLight.position.set(0, 4.6, 0);
   pavilion.add(overheadLight);
 
   group.add(pavilion);
@@ -1941,107 +1895,109 @@ export function buildTheaterplatz(): TheaterplatzData {
   // Convention: characters face local -Z, so yaw = Math.PI faces +Z (toward photo camera).
   const gY = (x: number, z: number) => getTheaterplatzGroundHeight(x, z) ?? PLAZA_Y;
 
-  // Foreground close-up right selfie spot for Siam Sarker (matching uploaded real-life selfie!)
+  // Foreground close-up LEFT selfie spot for Siam Sarker (upright phone in screen-left hand!)
   const siamPhotoSpot: FriendAnchor = {
-    pos: new THREE.Vector3(-58.3, gY(-58.3, -343.6), -343.6),
-    yaw: Math.PI - 0.36,
+    pos: new THREE.Vector3(-64.9, gY(-64.9, -343.4), -343.4),
+    yaw: Math.PI - 0.14,
   };
 
-  // Tight cozy 3-tier seated huddle with staggered X columns so ALL 10 faces & badges stay crisp!
+  // Tight cozy 3-tier seated huddle to the RIGHT & behind Siam so ALL 10 faces & badges stay crisp!
   const photoSpots: FriendAnchor[] = [
     // Lower Step (z = -346.2): Anas + Sooha, Mahi + Shakil
-    { pos: new THREE.Vector3(-65.4, gY(-65.4, -346.2), -346.2), yaw: Math.PI - 0.2, seated: true }, // 0 Anas
-    { pos: new THREE.Vector3(-64.1, gY(-64.1, -346.2), -346.2), yaw: Math.PI - 0.18, seated: true }, // 1 Sooha
-    // Middle Step (z = -348.2): Aurpy (left gap), Jannatul (center gap), Rajeet (right-center beside Siam!)
-    { pos: new THREE.Vector3(-63.2, gY(-63.2, -348.2), -348.2), yaw: Math.PI - 0.18, seated: true }, // 2 Jannatul
-    { pos: new THREE.Vector3(-66.1, gY(-66.1, -348.2), -348.2), yaw: Math.PI - 0.22, seated: true }, // 3 Aurpy
-    { pos: new THREE.Vector3(-61.5, gY(-61.5, -348.2), -348.2), yaw: Math.PI - 0.16, seated: true }, // 4 Rajeet
-    // Lower Step right side: Shakil beside Mahi (clear of Siam!)
-    { pos: new THREE.Vector3(-60.8, gY(-60.8, -346.2), -346.2), yaw: Math.PI - 0.14, seated: true }, // 5 Shakil
-    // Upper Step (z = -350.2): Swapnil, Mizan, Jobayer ALL TOGETHER in clear gaps!
-    { pos: new THREE.Vector3(-64.8, gY(-64.8, -350.2), -350.2), yaw: Math.PI - 0.18, seated: true }, // 6 Swapnil
-    { pos: new THREE.Vector3(-60.9, gY(-60.9, -350.2), -350.2), yaw: Math.PI - 0.14, seated: true }, // 7 Jobayer
+    { pos: new THREE.Vector3(-63.0, gY(-63.0, -346.2), -346.2), yaw: Math.PI + 0.12, seated: true }, // 0 Anas
+    { pos: new THREE.Vector3(-61.7, gY(-61.7, -346.2), -346.2), yaw: Math.PI + 0.14, seated: true }, // 1 Sooha
+    // Middle Step (z = -348.2): staggered cleanly between Lower Step seats
+    { pos: new THREE.Vector3(-59.4, gY(-59.4, -348.2), -348.2), yaw: Math.PI + 0.18, seated: true }, // 2 Jannatul
+    { pos: new THREE.Vector3(-57.4, gY(-57.4, -348.2), -348.2), yaw: Math.PI + 0.22, seated: true }, // 3 Aurpy
+    { pos: new THREE.Vector3(-61.6, gY(-61.6, -348.2), -348.2), yaw: Math.PI + 0.12, seated: true }, // 4 Rajeet
+    // Lower Step right side: Shakil beside Mahi
+    { pos: new THREE.Vector3(-58.6, gY(-58.6, -346.2), -346.2), yaw: Math.PI + 0.2, seated: true }, // 5 Shakil
+    // Upper Step (z = -350.2): Jobayer, Mizan, Swapnil clearly visible on top tier!
+    { pos: new THREE.Vector3(-56.2, gY(-56.2, -350.2), -350.2), yaw: Math.PI + 0.22, seated: true }, // 6 Swapnil
+    { pos: new THREE.Vector3(-62.6, gY(-62.6, -350.2), -350.2), yaw: Math.PI + 0.12, seated: true }, // 7 Jobayer
     // Lower Step: Mahi beside Shakil
-    { pos: new THREE.Vector3(-62.3, gY(-62.3, -346.2), -346.2), yaw: Math.PI - 0.16, seated: true }, // 8 Mahi
-    // Upper Step middle: Mizan with Jobayer & Swapnil
-    { pos: new THREE.Vector3(-62.9, gY(-62.9, -350.2), -350.2), yaw: Math.PI - 0.16, seated: true }, // 9 Mizan
+    { pos: new THREE.Vector3(-60.1, gY(-60.1, -346.2), -346.2), yaw: Math.PI + 0.16, seated: true }, // 8 Mahi
+    // Upper Step middle: Mizan between Rajeet & Sooha
+    { pos: new THREE.Vector3(-59.9, gY(-59.9, -350.2), -350.2), yaw: Math.PI + 0.16, seated: true }, // 9 Mizan
   ];
 
-  // Open-Front L-Shaped Communal Dining Table seating — ALL FACES visible from front!
-  // Siam sits beside Rajeet; Mahi beside Shakil; Jobayer, Mizan & Swapnil together; Aurpy taking photos!
+  // Classic Two-Sided Face-to-Face Dining Table seating!
+  // North Bench (facing South / +Z): Anas + Sooha, Siam + Rajeet, Mahi + Shakil
+  // South Bench (facing North / -Z): Jannatul, Jobayer + Mizan + Swapnil
+  // West End standing photographer: Aurpy snapping photos!
   const siamCafeSpot: FriendAnchor = {
-    pos: new THREE.Vector3(-62.45, PLAZA_Y, -321.45),
-    yaw: Math.PI, // faces +Z straight toward camera!
+    pos: new THREE.Vector3(-63.1, PLAZA_Y, -321.45),
+    yaw: Math.PI, // faces +Z across the table
     seated: true,
   };
   const cafeSpots: FriendAnchor[] = [
-    // 0 Anas (Long North Bench, beside Sooha)
+    // 0 Anas (North Bench, beside Sooha)
     {
-      pos: new THREE.Vector3(-67.0, PLAZA_Y, -321.45),
+      pos: new THREE.Vector3(-66.4, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'teach',
     },
-    // 1 Sooha (Long North Bench, beside Anas)
+    // 1 Sooha (North Bench, beside Anas)
     {
-      pos: new THREE.Vector3(-65.5, PLAZA_Y, -321.45),
+      pos: new THREE.Vector3(-64.9, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'couple',
     },
-    // 2 Jannatul (Long North Bench)
+    // 2 Jannatul (South Bench, facing Anas/Sooha)
     {
-      pos: new THREE.Vector3(-64.0, PLAZA_Y, -321.45),
-      yaw: Math.PI,
+      pos: new THREE.Vector3(-65.4, PLAZA_Y, -318.95),
+      yaw: 0,
       seated: true,
       activity: 'coffee',
     },
-    // 3 Aurpy (standing right beside west end taking candid photos!)
+    // 3 Aurpy (standing at West end with her camera!)
     {
-      pos: new THREE.Vector3(-68.2, PLAZA_Y, -317.8),
-      yaw: -2.15,
+      pos: new THREE.Vector3(-68.4, PLAZA_Y, -320.2),
+      yaw: -Math.PI / 2,
       seated: false,
       activity: 'camera',
     },
-    // 4 Rajeet (Long North Bench, RIGHT BESIDE Siam with glowing laptop!)
+    // 4 Rajeet (North Bench, RIGHT BESIDE Siam with glowing laptop!)
     {
-      pos: new THREE.Vector3(-60.9, PLAZA_Y, -321.45),
+      pos: new THREE.Vector3(-61.5, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'tech',
     },
-    // 5 Shakil (Long North Bench, RIGHT BESIDE Mahi!)
+    // 5 Shakil (North Bench, RIGHT BESIDE Mahi!)
     {
-      pos: new THREE.Vector3(-57.85, PLAZA_Y, -321.45),
+      pos: new THREE.Vector3(-58.3, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'coffee',
     },
-    // 6 Swapnil (East Wing Bench — TOGETHER with Jobayer & Mizan!)
+    // 6 Swapnil (South Bench — TOGETHER with Jobayer & Mizan!)
     {
-      pos: new THREE.Vector3(-55.45, PLAZA_Y, -316.45),
-      yaw: 1.95,
+      pos: new THREE.Vector3(-59.4, PLAZA_Y, -318.95),
+      yaw: 0,
       seated: true,
       activity: 'music',
     },
-    // 7 Jobayer (East Wing Bench — TOGETHER with Mizan & Swapnil!)
+    // 7 Jobayer (South Bench — TOGETHER with Mizan & Swapnil!)
     {
-      pos: new THREE.Vector3(-55.35, PLAZA_Y, -319.45),
-      yaw: 2.15,
+      pos: new THREE.Vector3(-62.8, PLAZA_Y, -318.95),
+      yaw: 0,
       seated: true,
       activity: 'camera',
     },
-    // 8 Mahi (Long North Bench, RIGHT BESIDE Shakil!)
+    // 8 Mahi (North Bench, RIGHT BESIDE Shakil!)
     {
-      pos: new THREE.Vector3(-59.35, PLAZA_Y, -321.45),
+      pos: new THREE.Vector3(-59.8, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'chat',
     },
-    // 9 Mizan (East Wing Bench — TOGETHER with Jobayer & Swapnil!)
+    // 9 Mizan (South Bench — TOGETHER with Jobayer & Swapnil!)
     {
-      pos: new THREE.Vector3(-55.3, PLAZA_Y, -317.95),
-      yaw: 2.05,
+      pos: new THREE.Vector3(-61.1, PLAZA_Y, -318.95),
+      yaw: 0,
       seated: true,
       activity: 'chat',
     },
