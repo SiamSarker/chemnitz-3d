@@ -22,9 +22,9 @@ export interface HUDRuntimeState {
 }
 
 const FORMATION_LABELS: Record<ReunionFormation, string> = {
-  roam: 'Mode: Roam',
-  cafe: 'Mode: Café',
-  photo: 'Mode: Group Photo',
+  roam: 'Mingle',
+  cafe: 'Table',
+  photo: 'Photo',
 };
 
 const TIME_LABELS: Record<TimePreset, string> = {
@@ -91,6 +91,9 @@ export class HUD {
   private btnGlasses!: HTMLButtonElement;
   private btnMute!: HTMLButtonElement;
   private btnRestart!: HTMLButtonElement;
+  private btnHelp!: HTMLButtonElement;
+  private btnHelpClose!: HTMLButtonElement;
+  private helpPopoverEl!: HTMLElement;
 
   // Bottom bar & quick-travel / reunion / photo mode
   private travelBarEl!: HTMLElement;
@@ -121,6 +124,7 @@ export class HUD {
   private photoToastTimeout: number | null = null;
   private lastGameState: GameState | null = null;
   private inPhotoMode = false;
+  private helpOpen = false;
 
   constructor(root: HTMLElement, callbacks: HUDCallbacks) {
     this.root = root;
@@ -245,6 +249,30 @@ export class HUD {
               <path d="M3 3v5h5" />
             </svg>
           </button>
+          <button type="button" class="ctrl-btn icon-only ctrl-btn-help" data-action="toggle-help" aria-label="Toggle controls help" aria-expanded="false" title="Controls (H)">?</button>
+        </div>
+
+        <!-- Compact Controls Help Popover -->
+        <div class="hud-help-popover hidden" data-el="help-popover" role="dialog" aria-label="Controls help">
+          <div class="help-popover-header">
+            <span class="help-popover-title">CONTROLS</span>
+            <button type="button" class="help-popover-close" data-action="close-help" aria-label="Close controls">&times;</button>
+          </div>
+          <div class="help-popover-grid">
+            <div class="help-row"><kbd>WASD</kbd><span>Move</span></div>
+            <div class="help-row"><kbd>Shift</kbd><span>Sprint</span></div>
+            <div class="help-row"><kbd>Space</kbd><span>Jump</span></div>
+            <div class="help-row"><kbd>B</kbd><span>Bike</span></div>
+            <div class="help-row"><kbd>F</kbd><span>Bell</span></div>
+            <div class="help-row"><kbd>E</kbd><span>Interact</span></div>
+            <div class="help-row"><kbd>1–4</kbd><span>Actions</span></div>
+            <div class="help-row"><kbd>P</kbd><span>Photo Mode</span></div>
+            <div class="help-row"><kbd>G</kbd><span>Glasses</span></div>
+            <div class="help-row"><kbd>T</kbd><span>Sky</span></div>
+            <div class="help-row"><kbd>M</kbd><span>Audio</span></div>
+            <div class="help-row"><kbd>R</kbd><span>Reset</span></div>
+            <div class="help-row help-row-wide"><kbd>Drag</kbd><span>Orbit</span></div>
+          </div>
         </div>
 
         <!-- Bottom-Center: Toast, Prompt, Progress Bar, Keybind Hint -->
@@ -255,44 +283,44 @@ export class HUD {
           </div>
 
           <div class="hud-squad-bar hidden" data-el="squad-bar" role="toolbar" aria-label="Campus Squad Hangout Actions">
-            <span class="squad-bar-badge">CAMPUS SQUAD &bull; FEUER &amp; CHILL</span>
+            <span class="squad-bar-badge"><span class="bar-dot bar-dot-squad" aria-hidden="true"></span>SQUAD</span>
             <div class="squad-bar-actions">
               <button type="button" class="squad-btn" data-squad-action="joke">
-                <span class="squad-key">1</span>
-                <span class="squad-label">Schnell/Snail Joke</span>
+                <kbd class="squad-key">1</kbd>
+                <span class="squad-label">Joke</span>
               </button>
               <button type="button" class="squad-btn squad-btn-feuer" data-squad-action="feuer">
-                <span class="squad-key">2</span>
-                <span class="squad-label">Stoke the Feuer</span>
+                <kbd class="squad-key">2</kbd>
+                <span class="squad-label">Feuer</span>
               </button>
               <button type="button" class="squad-btn" data-squad-action="cheers">
-                <span class="squad-key">3</span>
-                <span class="squad-label">Squad Cheers!</span>
+                <kbd class="squad-key">3</kbd>
+                <span class="squad-label">Cheers</span>
               </button>
               <button type="button" class="squad-btn" data-squad-action="beckon">
-                <span class="squad-key">4</span>
-                <span class="squad-label">Call Friend Over</span>
+                <kbd class="squad-key">4</kbd>
+                <span class="squad-label">Call Over</span>
               </button>
             </div>
           </div>
 
           <div class="hud-reunion-bar hidden" data-el="reunion-bar" role="toolbar" aria-label="Theaterplatz Reunion Actions">
-            <span class="reunion-bar-badge">THEATERPLATZ REUNION &bull; 10 FRIENDS</span>
+            <span class="reunion-bar-badge"><span class="bar-dot bar-dot-reunion" aria-hidden="true"></span>TABLE</span>
             <div class="reunion-bar-actions">
               <button type="button" class="reunion-btn" data-reunion-action="cycle-formation">
-                <span class="reunion-key">1</span>
-                <span class="reunion-label" data-el="reunion-formation-label">Mode: Roam</span>
+                <kbd class="reunion-key">1</kbd>
+                <span class="reunion-label" data-el="reunion-formation-label">Mingle</span>
               </button>
               <button type="button" class="reunion-btn" data-reunion-action="wave">
-                <span class="reunion-key">2</span>
-                <span class="reunion-label">Group Wave!</span>
+                <kbd class="reunion-key">2</kbd>
+                <span class="reunion-label">Wave</span>
               </button>
               <button type="button" class="reunion-btn" data-reunion-action="banter">
-                <span class="reunion-key">3</span>
-                <span class="reunion-label">Uni Adda Joke</span>
+                <kbd class="reunion-key">3</kbd>
+                <span class="reunion-label">Joke</span>
               </button>
               <button type="button" class="reunion-btn reunion-btn-photo" data-reunion-action="photo-mode">
-                <span class="reunion-key">P</span>
+                <kbd class="reunion-key">P</kbd>
                 <span class="reunion-label">Photo Mode</span>
               </button>
             </div>
@@ -318,14 +346,6 @@ export class HUD {
               <div class="route-dot" data-el="route-dot"></div>
             </div>
           </div>
-        </div>
-
-        <!-- Bottom-Left & Bottom-Right Compact Controls -->
-        <div class="hud-corner-hints hud-corner-left" aria-label="Movement controls">
-          <kbd>WASD</kbd> Move &middot; <kbd>Shift</kbd> Sprint &middot; <kbd>Space</kbd> Jump &middot; <kbd>B</kbd> Bike &middot; <kbd>F</kbd> Bell
-        </div>
-        <div class="hud-corner-hints hud-corner-right" aria-label="Action controls">
-          <kbd>E</kbd> Interact &middot; <kbd>1-4</kbd> Squad &middot; <kbd>P</kbd> Photo &middot; <kbd>G</kbd> Glasses &middot; <kbd>T</kbd> Sky &middot; <kbd>M</kbd> Audio &middot; <kbd>R</kbd> Reset
         </div>
 
         <!-- Clean Photo Mode Toolbar (only visible in photoMode) -->
@@ -407,6 +427,9 @@ export class HUD {
     this.btnGlasses = q<HTMLButtonElement>('[data-action="toggle-glasses"]');
     this.btnMute = q<HTMLButtonElement>('[data-action="toggle-mute"]');
     this.btnRestart = q<HTMLButtonElement>('[data-action="restart"]');
+    this.btnHelp = q<HTMLButtonElement>('[data-action="toggle-help"]');
+    this.btnHelpClose = q<HTMLButtonElement>('[data-action="close-help"]');
+    this.helpPopoverEl = q('[data-el="help-popover"]');
 
     this.travelBarEl = q('[data-el="travel-bar"]');
     this.travelButtons = this.root.querySelectorAll<HTMLButtonElement>('[data-travel-target]');
@@ -447,6 +470,23 @@ export class HUD {
     this.btnGlasses.addEventListener('click', () => this.callbacks.onToggleGlasses());
     this.btnMute.addEventListener('click', () => this.callbacks.onToggleMute());
     this.btnRestart.addEventListener('click', () => this.callbacks.onRestart());
+    this.btnHelp.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleHelp();
+      this.btnHelp.blur();
+    });
+    this.btnHelpClose.addEventListener('click', () => {
+      this.setHelpOpen(false);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.helpOpen) return;
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (this.helpPopoverEl.contains(target) || this.btnHelp.contains(target)) {
+        return;
+      }
+      this.setHelpOpen(false);
+    });
     this.travelButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.travelTarget as QuickTravelTarget | undefined;
@@ -496,6 +536,19 @@ export class HUD {
         btn.blur();
       });
     });
+  }
+
+  private setHelpOpen(open: boolean): void {
+    this.helpOpen = open;
+    this.helpPopoverEl.classList.toggle('hidden', !open);
+    this.btnHelp.classList.toggle('active', open);
+    this.btnHelp.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  public toggleHelp(): void {
+    if (this.inPhotoMode) return;
+    if (this.lastGameState !== 'RUSH' && this.lastGameState !== 'FREEROAM') return;
+    this.setHelpOpen(!this.helpOpen);
   }
 
   public triggerCameraFlash(): void {
@@ -552,6 +605,9 @@ export class HUD {
     // Switch overlays only on state change
     if (this.lastGameState !== snapshot.state) {
       this.lastGameState = snapshot.state;
+      if (snapshot.state !== 'RUSH' && snapshot.state !== 'FREEROAM') {
+        this.setHelpOpen(false);
+      }
       this.titleOverlay.classList.toggle('hidden', snapshot.state !== 'TITLE');
       this.gameHud.classList.toggle(
         'hidden',
@@ -639,6 +695,9 @@ export class HUD {
     if (this.inPhotoMode && !state.photoMode) {
       this.photoToastEl.classList.add('hidden');
       this.photoToastEl.classList.remove('visible', 'fade-out');
+    }
+    if (state.photoMode && this.helpOpen) {
+      this.setHelpOpen(false);
     }
     this.inPhotoMode = state.photoMode;
     this.gameHud.classList.toggle('photo-mode', state.photoMode);

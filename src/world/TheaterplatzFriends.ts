@@ -12,6 +12,7 @@ import { createNameBadgeTexture } from '../utils/textures';
 
 type FriendActivity = 'teach' | 'tech' | 'music' | 'camera' | 'coffee' | 'chat' | 'couple';
 type FriendGender = 'male' | 'female';
+type MingleState = 'seated' | 'walking_out' | 'mingling' | 'walking_back';
 type FriendStyle =
   | 'anas'
   | 'sooha'
@@ -69,6 +70,12 @@ interface FriendEntity {
   targetYaw: number;
   yaw: number;
   activity: FriendActivity;
+  anchorSeated: boolean;
+  seatPos: THREE.Vector3;
+  seatYaw: number;
+  mingleState: MingleState;
+  mingleTimer: number;
+  waypoints: THREE.Vector3[];
   moving: boolean;
   walkCycle: number;
   idlePhase: number;
@@ -86,12 +93,26 @@ const FOUNTAIN_SAFE_RADIUS = 2.95;
 const FOUNTAIN_STEER_RADIUS = 3.55;
 const FOUNTAIN_DETOUR_RADIUS = 4.05;
 
+// Long Mess-Hall / Biergarten Dining Table clearance box
+const TABLE_MIN_X = -68.8;
+const TABLE_MAX_X = -55.2;
+const TABLE_MIN_Z = -319.2;
+const TABLE_MAX_Z = -315.8;
+const TABLE_CENTER_Z = (TABLE_MIN_Z + TABLE_MAX_Z) * 0.5; // -317.5
+const NORTH_CLEAR_Z = -319.8;
+const SOUTH_CLEAR_Z = -315.0;
+const WEST_CLEAR_X = -69.8;
+const EAST_CLEAR_X = -54.2;
+
 const WALK_SPEED = 5.2;
 const INTERACT_RADIUS = 3.6;
+const TABLE_INTERACT_RADIUS = 3.8;
 const SKIT_SPACING = 2.4;
 const BADGE_Y = 2.28;
+const SEATED_BADGE_Y = 2.08;
 const BADGE_SCALE_X = 1.9;
 const BADGE_SCALE_Y = 0.45;
+const MAX_CAFE_MINGLERS = 2;
 
 // Exact order matching Theaterplatz.ts friendSpots[0..9]:
 // [Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi, Mizan]
@@ -394,19 +415,28 @@ const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
 ];
 
 const FORMATION_TOASTS: Record<ReunionFormation, { name: string; text: string }> = {
-  roam: {
-    name: 'Anas',
-    text: 'Free roaming time! Enjoy Theaterplatz — no surprise quiz today, promise!',
-  },
   cafe: {
-    name: 'Jannatul',
-    text: 'Café terrace circle! Cha, adda, and who’s brave enough to grab the Euro bill?',
+    name: 'Anas',
+    text: 'Grab a seat at the long table, everyone! Cha & singara are hot!',
+  },
+  roam: {
+    name: 'Mizan',
+    text: 'Free roaming time! Enjoy Theaterplatz — no surprise quiz today, promise!',
   },
   photo: {
     name: 'Jobayer',
     text: 'Everybody on the Opernhaus steps! Smile for the Chemnitz postcard!',
   },
 };
+
+const MINGLE_STROLL_LINES: string[] = [
+  'Just stretching my legs for a sec — save my spot at the table!',
+  'Checking in on Siam! Plenty of room left on the bench, bro!',
+  'Ooh the breeze by the Opernhaus hits different after hot cha!',
+  'Be right back for round two of singara — nobody touch my cup!',
+  'Gotta walk off Anas’s surprise architectural lecture for a minute!',
+  'Best long table adda in all of Chemnitz, hands down!',
+];
 
 const GROUP_CHEER_TOASTS: Array<{ name: string; text: string }> = [
   {
@@ -487,6 +517,56 @@ function distSqToSegment2D(
   const dx = px - cx;
   const dz = pz - cz;
   return dx * dx + dz * dz;
+}
+
+function isInsideTableBox(x: number, z: number, pad = 0): boolean {
+  return (
+    x >= TABLE_MIN_X - pad &&
+    x <= TABLE_MAX_X + pad &&
+    z >= TABLE_MIN_Z - pad &&
+    z <= TABLE_MAX_Z + pad
+  );
+}
+
+function segmentIntersectsAABB(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number
+): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dz = bz - az;
+  const checks: Array<[number, number]> = [
+    [-dx, ax - minX],
+    [dx, maxX - ax],
+    [-dz, az - minZ],
+    [dz, maxZ - az],
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-8) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+function getBenchClearZ(z: number): number {
+  return z < TABLE_CENTER_Z ? NORTH_CLEAR_Z : SOUTH_CLEAR_Z;
 }
 
 function buildMiniClipboard(): THREE.Group {
@@ -1017,6 +1097,12 @@ function buildFriendEntity(
     targetYaw: anchor.yaw,
     yaw: anchor.yaw,
     activity: anchor.activity ?? profile.defaultActivity,
+    anchorSeated: anchor.seated ?? false,
+    seatPos: anchor.pos.clone(),
+    seatYaw: anchor.yaw,
+    mingleState: anchor.seated ? 'seated' : 'mingling',
+    mingleTimer: 0,
+    waypoints: [],
     moving: false,
     walkCycle: index * 0.7,
     idlePhase: index * 1.17 + 0.3,
@@ -1046,7 +1132,7 @@ export function createTheaterplatzFriends(
       return {
         pos: new THREE.Vector3(spot.pos.x, getGroundY(spot.pos.x, spot.pos.z), spot.pos.z),
         yaw: spot.yaw,
-        seated: spot.seated,
+        seated: spot.seated ?? f === 'cafe',
         activity: spot.activity,
       };
     }
@@ -1057,11 +1143,92 @@ export function createTheaterplatzFriends(
     return {
       pos: new THREE.Vector3(fx, getGroundY(fx, fz), fz),
       yaw: Math.atan2(-(FOUNTAIN_X - fx), -(FOUNTAIN_Z - fz)),
+      seated: false,
       activity: FRIEND_PROFILES[idx].defaultActivity,
     };
   };
 
-  let formation: ReunionFormation = 'roam';
+  const makeWaypoint = (x: number, z: number): THREE.Vector3 =>
+    new THREE.Vector3(x, getGroundY(x, z), z);
+
+  const pushUniqueWaypoint = (pts: THREE.Vector3[], x: number, z: number) => {
+    const last = pts[pts.length - 1];
+    if (last && Math.hypot(last.x - x, last.z - z) < 0.12) return;
+    pts.push(makeWaypoint(x, z));
+  };
+
+  const buildWaypoints = (
+    startX: number,
+    startZ: number,
+    fromSeated: boolean,
+    destX: number,
+    destZ: number,
+    toSeated: boolean
+  ): THREE.Vector3[] => {
+    const pts: THREE.Vector3[] = [];
+    let curX = startX;
+    let curZ = startZ;
+
+    // Step straight back off the bench first so we never clip sideways through the table
+    if (fromSeated || isInsideTableBox(curX, curZ, 0.05)) {
+      const clearZ = getBenchClearZ(curZ);
+      pushUniqueWaypoint(pts, curX, clearZ);
+      curZ = clearZ;
+    }
+
+    // Approach seated destination from directly behind its bench
+    const approachX = destX;
+    const approachZ = toSeated ? getBenchClearZ(destZ) : destZ;
+
+    // If the segment crosses the long table footprint, route cleanly around the nearer end
+    if (
+      segmentIntersectsAABB(
+        curX,
+        curZ,
+        approachX,
+        approachZ,
+        TABLE_MIN_X,
+        TABLE_MAX_X,
+        TABLE_MIN_Z,
+        TABLE_MAX_Z
+      )
+    ) {
+      const westDist = Math.abs(curX - WEST_CLEAR_X) + Math.abs(approachX - WEST_CLEAR_X);
+      const eastDist = Math.abs(curX - EAST_CLEAR_X) + Math.abs(approachX - EAST_CLEAR_X);
+      const endX = westDist <= eastDist ? WEST_CLEAR_X : EAST_CLEAR_X;
+
+      const curSideZ =
+        curZ <= NORTH_CLEAR_Z
+          ? curZ
+          : curZ >= SOUTH_CLEAR_Z
+            ? curZ
+            : getBenchClearZ(curZ);
+      const destSideZ =
+        approachZ <= NORTH_CLEAR_Z
+          ? approachZ
+          : approachZ >= SOUTH_CLEAR_Z
+            ? approachZ
+            : getBenchClearZ(approachZ);
+
+      // Only add corner waypoints that lie strictly outside the table X/Z span
+      if (curX > TABLE_MIN_X && curX < TABLE_MAX_X) {
+        pushUniqueWaypoint(pts, curX, curSideZ);
+      }
+      pushUniqueWaypoint(pts, endX, curSideZ);
+      pushUniqueWaypoint(pts, endX, destSideZ);
+      if (approachX > TABLE_MIN_X && approachX < TABLE_MAX_X) {
+        pushUniqueWaypoint(pts, approachX, destSideZ);
+      }
+    }
+
+    if (toSeated) {
+      pushUniqueWaypoint(pts, approachX, approachZ);
+    }
+    pushUniqueWaypoint(pts, destX, destZ);
+    return pts;
+  };
+
+  let formation: ReunionFormation = 'cafe';
   let lastOnSpeak: ((name: string, text: string) => void) | null = null;
   let skitQueue: SkitEntry[] = [];
   let skitTimer = 0;
@@ -1071,9 +1238,11 @@ export function createTheaterplatzFriends(
   let cheerCursor = 0;
   let groupWaveTimer = 0;
   let lastSpeakerIndex = -1;
+  let cafeMingleCooldown = 10.5 + Math.random() * 3.5;
+  let mingleLineCursor = 0;
 
   const friends: FriendEntity[] = FRIEND_PROFILES.map((profile, idx) => {
-    const anchor = getAnchorFor('roam', idx);
+    const anchor = getAnchorFor('cafe', idx);
     const entity = buildFriendEntity(profile, idx, anchor);
     group.add(entity.group);
     return entity;
@@ -1084,26 +1253,71 @@ export function createTheaterplatzFriends(
     particles.emitBurst(p, color, count, 2.8);
   };
 
+  const applySeatedPoseImmediate = (friend: FriendEntity) => {
+    friend.charGroup.position.y = -0.22;
+    friend.leftLegPivot.rotation.set(1.48, 0, 0);
+    friend.rightLegPivot.rotation.set(1.48, 0, 0);
+    friend.leftKneePivot.rotation.set(-1.48, 0, 0);
+    friend.rightKneePivot.rotation.set(-1.48, 0, 0);
+    friend.nameBadge.position.y = SEATED_BADGE_Y;
+  };
+
   const applyFormationTargets = (f: ReunionFormation, snapImmediately: boolean) => {
     formation = f;
+    cafeMingleCooldown = 10.0 + Math.random() * 4.0;
     for (const friend of friends) {
+      const wasSeated = friend.anchorSeated && !friend.moving && friend.mingleState === 'seated';
       const anchor = getAnchorFor(f, friend.index);
+      const nextSeated = Boolean(anchor.seated);
+
       friend.targetPos.copy(anchor.pos);
       friend.targetYaw = anchor.yaw;
       friend.activity = anchor.activity ?? friend.profile.defaultActivity;
+      friend.anchorSeated = nextSeated;
+      friend.seatPos.copy(anchor.pos);
+      friend.seatYaw = anchor.yaw;
+      friend.mingleTimer = 0;
+
       if (snapImmediately) {
         friend.pos.copy(anchor.pos);
         friend.yaw = anchor.yaw;
+        friend.waypoints = [];
         friend.moving = false;
+        friend.mingleState = nextSeated ? 'seated' : 'mingling';
         friend.turnTimer = 0;
         friend.waveTimer = 0;
         friend.talkTimer = 0;
         friend.group.position.copy(friend.pos);
         friend.group.rotation.y = friend.yaw;
+        if (nextSeated) {
+          applySeatedPoseImmediate(friend);
+        } else {
+          friend.charGroup.position.y = 0;
+          friend.leftLegPivot.rotation.set(0, 0, 0);
+          friend.rightLegPivot.rotation.set(0, 0, 0);
+          friend.leftKneePivot.rotation.set(0, 0, 0);
+          friend.rightKneePivot.rotation.set(0, 0, 0);
+          friend.nameBadge.position.y = BADGE_Y;
+        }
       } else {
-        const dx = friend.targetPos.x - friend.pos.x;
-        const dz = friend.targetPos.z - friend.pos.z;
-        friend.moving = dx * dx + dz * dz > 0.01;
+        const dx = anchor.pos.x - friend.pos.x;
+        const dz = anchor.pos.z - friend.pos.z;
+        if (dx * dx + dz * dz > 0.01) {
+          friend.waypoints = buildWaypoints(
+            friend.pos.x,
+            friend.pos.z,
+            wasSeated,
+            anchor.pos.x,
+            anchor.pos.z,
+            nextSeated
+          );
+          friend.moving = true;
+          friend.mingleState = nextSeated ? 'walking_back' : 'mingling';
+        } else {
+          friend.waypoints = [];
+          friend.moving = false;
+          friend.mingleState = nextSeated ? 'seated' : 'mingling';
+        }
         friend.turnTimer = 0;
       }
     }
@@ -1125,7 +1339,7 @@ export function createTheaterplatzFriends(
   const cycleFormation = (onSpeak: (name: string, text: string) => void): ReunionFormation => {
     lastOnSpeak = onSpeak;
     const next: ReunionFormation =
-      formation === 'roam' ? 'cafe' : formation === 'cafe' ? 'photo' : 'roam';
+      formation === 'cafe' ? 'roam' : formation === 'roam' ? 'photo' : 'cafe';
     setFormation(next, onSpeak);
     return next;
   };
@@ -1191,6 +1405,23 @@ export function createTheaterplatzFriends(
   };
 
   const getInteractable = (playerPos: THREE.Vector3): Interactable | null => {
+    // Priority interaction near Siam's open seat at the long dining table!
+    if (formation === 'cafe') {
+      const siamSpot = plaza.siamCafeSpot.pos;
+      const sdx = playerPos.x - siamSpot.x;
+      const sdz = playerPos.z - siamSpot.z;
+      if (sdx * sdx + sdz * sdz <= TABLE_INTERACT_RADIUS * TABLE_INTERACT_RADIUS) {
+        return {
+          id: 'reunion-table-sit',
+          label: 'Sit at Table with Everyone',
+          position: siamSpot.clone(),
+          radius: TABLE_INTERACT_RADIUS,
+          active: true,
+          onInteract: () => {},
+        };
+      }
+    }
+
     let closest: FriendEntity | null = null;
     let closestDistSq = INTERACT_RADIUS * INTERACT_RADIUS;
 
@@ -1239,19 +1470,130 @@ export function createTheaterplatzFriends(
     };
   };
 
-  const updateMovement = (friend: FriendEntity, dt: number) => {
-    const toTargetX = friend.targetPos.x - friend.pos.x;
-    const toTargetZ = friend.targetPos.z - friend.pos.z;
+  const isSafeMinglePoint = (x: number, z: number): boolean => {
+    if (x < -75.5 || x > -48.5 || z < -337.0 || z > -312.5) return false;
+    if (isInsideTableBox(x, z, 0.7)) return false;
+    const fx = x - FOUNTAIN_X;
+    const fz = z - FOUNTAIN_Z;
+    if (fx * fx + fz * fz < 4.2 * 4.2) return false;
+    return true;
+  };
+
+  const pickMingleTarget = (friend: FriendEntity, playerPos: THREE.Vector3): THREE.Vector3 => {
+    const candidates: THREE.Vector3[] = [];
+    // Prefer strolling near Siam when Siam is hanging out near the plaza
+    const playerInArea =
+      playerPos.x >= -78 && playerPos.x <= -46 && playerPos.z >= -340 && playerPos.z <= -310;
+    if (playerInArea) {
+      const angles = [0.4, -0.4, 1.1, -1.1, Math.PI - 0.5, -Math.PI + 0.5, 0, Math.PI];
+      for (const a of angles) {
+        const cx = playerPos.x + Math.sin(a) * 2.4;
+        const cz = playerPos.z + Math.cos(a) * 2.4;
+        if (isSafeMinglePoint(cx, cz)) {
+          candidates.push(makeWaypoint(cx, cz));
+        }
+      }
+      if (candidates.length > 0 && Math.random() < 0.72) {
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+    }
+
+    // Scenic safe stroll spots framing the ends & north/south edges of the long table
+    const fallbacks: Array<[number, number]> = [
+      [WEST_CLEAR_X - 0.9, -317.5],
+      [EAST_CLEAR_X + 0.9, -317.5],
+      [-66.5, -321.5],
+      [-57.5, -321.5],
+      [-62.0, -321.2],
+      [-64.8, -313.6],
+      [-59.2, -313.6],
+      [-70.6, -320.2],
+      [-53.4, -320.2],
+    ];
+    const safeFallbacks = fallbacks.filter(([x, z]) => isSafeMinglePoint(x, z));
+    if (safeFallbacks.length === 0) {
+      return makeWaypoint(WEST_CLEAR_X - 0.8, -317.5);
+    }
+    // Avoid picking right next to the friend's own seat if possible
+    const sorted = safeFallbacks.slice().sort((a, b) => {
+      const da = Math.hypot(a[0] - friend.seatPos.x, a[1] - friend.seatPos.z);
+      const db = Math.hypot(b[0] - friend.seatPos.x, b[1] - friend.seatPos.z);
+      return da - db;
+    });
+    const pickPool = sorted.slice(0, Math.max(3, Math.floor(sorted.length * 0.7)));
+    const [px, pz] = pickPool[Math.floor(Math.random() * pickPool.length)];
+    return makeWaypoint(px, pz);
+  };
+
+  const updateMovement = (
+    friend: FriendEntity,
+    dt: number,
+    playerPos: THREE.Vector3,
+    onSpeak: (name: string, text: string) => void
+  ) => {
+    const activeTarget = friend.waypoints.length > 0 ? friend.waypoints[0] : friend.targetPos;
+    const toTargetX = activeTarget.x - friend.pos.x;
+    const toTargetZ = activeTarget.z - friend.pos.z;
     const dist = Math.hypot(toTargetX, toTargetZ);
 
-    if (dist <= 0.08) {
+    if (dist <= 0.1) {
+      friend.pos.x = activeTarget.x;
+      friend.pos.z = activeTarget.z;
+
+      if (friend.waypoints.length > 1) {
+        friend.waypoints.shift();
+        const groundY = getGroundY(friend.pos.x, friend.pos.z);
+        friend.pos.y += (groundY - friend.pos.y) * Math.min(1, dt * 16);
+        friend.moving = true;
+        return;
+      }
+
+      // Arrived at final destination!
+      friend.waypoints = [];
       friend.pos.x = friend.targetPos.x;
       friend.pos.z = friend.targetPos.z;
       const groundY = getGroundY(friend.pos.x, friend.pos.z);
       friend.pos.y += (groundY - friend.pos.y) * Math.min(1, dt * 14);
+      const wasMoving = friend.moving;
       friend.moving = false;
 
-      const desiredYaw = friend.turnTimer > 0 ? friend.turnTargetYaw : friend.targetYaw;
+      if (wasMoving && formation === 'cafe') {
+        if (friend.mingleState === 'walking_out') {
+          friend.mingleState = 'mingling';
+          friend.mingleTimer = 4.2 + Math.random() * 0.8;
+          friend.waveTimer = 1.9;
+          friend.talkTimer = 2.4;
+          lastSpeakerIndex = friend.index;
+          const dxP = playerPos.x - friend.pos.x;
+          const dzP = playerPos.z - friend.pos.z;
+          const playerNear = dxP * dxP + dzP * dzP < 12 * 12;
+          if (playerNear) {
+            friend.targetYaw = Math.atan2(-dxP, -dzP);
+          } else {
+            friend.targetYaw = Math.atan2(-(-62 - friend.pos.x), -(TABLE_CENTER_Z - friend.pos.z));
+          }
+          friend.turnTargetYaw = friend.targetYaw;
+          friend.turnTimer = 3.0;
+          emitSparkle(friend, 0xfef08a, 8);
+          const line = MINGLE_STROLL_LINES[mingleLineCursor % MINGLE_STROLL_LINES.length];
+          mingleLineCursor += 1;
+          ambientTimer = Math.max(ambientTimer, 6.0);
+          onSpeak(friend.profile.name, line);
+        } else if (friend.mingleState === 'walking_back') {
+          friend.mingleState = friend.anchorSeated ? 'seated' : 'mingling';
+          friend.turnTimer = 0;
+          friend.targetYaw = friend.seatYaw;
+        }
+      }
+
+      const isSeatedNow =
+        friend.anchorSeated && !friend.moving && friend.mingleState === 'seated';
+      // Seated friends stay oriented cleanly facing across the table (heads turn toward speaker/Siam!)
+      const desiredYaw = isSeatedNow
+        ? friend.seatYaw
+        : friend.turnTimer > 0
+          ? friend.turnTargetYaw
+          : friend.targetYaw;
       friend.yaw = lerpAngle(friend.yaw, desiredYaw, 1 - Math.exp(-8.5 * dt));
       return;
     }
@@ -1266,8 +1608,8 @@ export function createTheaterplatzFriends(
       FOUNTAIN_Z,
       friend.pos.x,
       friend.pos.z,
-      friend.targetPos.x,
-      friend.targetPos.z
+      activeTarget.x,
+      activeTarget.z
     );
     const fx = friend.pos.x - FOUNTAIN_X;
     const fz = friend.pos.z - FOUNTAIN_Z;
@@ -1304,7 +1646,10 @@ export function createTheaterplatzFriends(
       }
     }
 
-    const speed = dist < 1.2 ? WALK_SPEED * Math.max(0.45, dist / 1.2) : WALK_SPEED;
+    const isIntermediateWaypoint = friend.waypoints.length > 1;
+    const baseSpeed = formation === 'cafe' ? 3.2 : WALK_SPEED;
+    const speed =
+      !isIntermediateWaypoint && dist < 1.2 ? baseSpeed * Math.max(0.45, dist / 1.2) : baseSpeed;
     const step = Math.min(dist, speed * dt);
     friend.pos.x += steerX * step;
     friend.pos.z += steerZ * step;
@@ -1318,12 +1663,30 @@ export function createTheaterplatzFriends(
       friend.pos.z = FOUNTAIN_Z + (postFz / postFDist) * FOUNTAIN_SAFE_RADIUS;
     }
 
+    // Hard safety push outside the long dining table when traversing intermediate waypoints
+    // (skip when stepping straight back off a bench seat so there is zero snap!)
+    const isBenchStep =
+      friend.mingleState === 'walking_out' &&
+      Math.abs(friend.pos.x - friend.seatPos.x) < 0.25 &&
+      Math.abs(friend.pos.z - friend.seatPos.z) < 1.25;
+    if (isIntermediateWaypoint && !isBenchStep && isInsideTableBox(friend.pos.x, friend.pos.z, 0)) {
+      const distN = Math.abs(friend.pos.z - TABLE_MIN_Z);
+      const distS = Math.abs(TABLE_MAX_Z - friend.pos.z);
+      const distW = Math.abs(friend.pos.x - TABLE_MIN_X);
+      const distE = Math.abs(TABLE_MAX_X - friend.pos.x);
+      const minD = Math.min(distN, distS, distW, distE);
+      if (minD === distN) friend.pos.z = TABLE_MIN_Z - 0.15;
+      else if (minD === distS) friend.pos.z = TABLE_MAX_Z + 0.15;
+      else if (minD === distW) friend.pos.x = TABLE_MIN_X - 0.15;
+      else friend.pos.x = TABLE_MAX_X + 0.15;
+    }
+
     const groundY = getGroundY(friend.pos.x, friend.pos.z);
     friend.pos.y += (groundY - friend.pos.y) * Math.min(1, dt * 16);
 
     const moveYaw = Math.atan2(-steerX, -steerZ);
     friend.yaw = lerpAngle(friend.yaw, moveYaw, 1 - Math.exp(-11 * dt));
-    friend.walkCycle += dt * (speed * 2.05);
+    friend.walkCycle += dt * (speed * 2.15);
   };
 
   const animateFriend = (friend: FriendEntity, elapsed: number, playerPos: THREE.Vector3) => {
@@ -1366,13 +1729,25 @@ export function createTheaterplatzFriends(
       return;
     }
 
-    // Standing / arrived poses
-    const talkBounce = isTalking ? Math.abs(Math.sin(elapsed * 8.5 + p)) * 0.032 : 0;
-    friend.charGroup.position.y = Math.sin(elapsed * 1.9 + p) * 0.012 + talkBounce;
-    friend.leftLegPivot.rotation.set(0, 0, 0);
-    friend.rightLegPivot.rotation.set(0, 0, 0);
-    friend.leftKneePivot.rotation.set(0, 0, 0);
-    friend.rightKneePivot.rotation.set(0, 0, 0);
+    // Standing / seated arrived poses
+    const isSeatedPose =
+      friend.anchorSeated && !friend.moving && friend.mingleState === 'seated';
+    const talkBounce = isTalking ? Math.abs(Math.sin(elapsed * 8.5 + p)) * (isSeatedPose ? 0.016 : 0.032) : 0;
+
+    if (isSeatedPose) {
+      // Articulated seated pose cleanly at the long dining table (knees under/at table, facing forward)
+      friend.charGroup.position.y = -0.22 + Math.sin(elapsed * 1.9 + p) * 0.008 + talkBounce;
+      friend.leftLegPivot.rotation.set(1.48, 0, 0);
+      friend.rightLegPivot.rotation.set(1.48, 0, 0);
+      friend.leftKneePivot.rotation.set(-1.48, 0, 0);
+      friend.rightKneePivot.rotation.set(-1.48, 0, 0);
+    } else {
+      friend.charGroup.position.y = Math.sin(elapsed * 1.9 + p) * 0.012 + talkBounce;
+      friend.leftLegPivot.rotation.set(0, 0, 0);
+      friend.rightLegPivot.rotation.set(0, 0, 0);
+      friend.leftKneePivot.rotation.set(0, 0, 0);
+      friend.rightKneePivot.rotation.set(0, 0, 0);
+    }
 
     // Base breathing torso & gentle head gaze
     let torsoX = Math.sin(elapsed * 1.6 + p) * 0.02;
@@ -1534,16 +1909,38 @@ export function createTheaterplatzFriends(
       }
     }
 
-    // Look gently toward nearby player if idle & not in photo pose
-    if (!isPhoto && friend.turnTimer <= 0 && lastSpeakerIndex !== friend.index) {
-      const dx = playerPos.x - friend.pos.x;
-      const dz = playerPos.z - friend.pos.z;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < 36) {
-        const toPlayer = Math.atan2(-dx, -dz);
-        const relYaw = wrapAngle(toPlayer - friend.yaw);
-        if (Math.abs(relYaw) < 1.1) {
-          headY = THREE.MathUtils.clamp(relYaw * 0.45, -0.42, 0.42);
+    // Look gently toward whoever spoke last, Anas/Sooha glancing at each other, or nearby Siam!
+    if (!isPhoto && lastSpeakerIndex !== friend.index) {
+      let gazeTargetPos: THREE.Vector3 | null = null;
+      let gazeMaxDistSq = isSeatedPose ? 64 : 36;
+      if (isSeatedPose && lastSpeakerIndex >= 0 && lastSpeakerIndex < friends.length) {
+        gazeTargetPos = friends[lastSpeakerIndex].pos;
+        gazeMaxDistSq = 196;
+      } else if (isSeatedPose && (friend.profile.style === 'anas' || friend.profile.style === 'sooha')) {
+        const partner = friends[friend.profile.style === 'anas' ? 1 : 0];
+        if (partner && Math.sin(elapsed * 0.45 + p) > 0.15) {
+          gazeTargetPos = partner.pos;
+          gazeMaxDistSq = 36;
+        }
+      }
+      // Nearby player overrides gentle ambient gaze
+      const pdx = playerPos.x - friend.pos.x;
+      const pdz = playerPos.z - friend.pos.z;
+      if (pdx * pdx + pdz * pdz < 36) {
+        gazeTargetPos = playerPos;
+        gazeMaxDistSq = 36;
+      }
+      if (gazeTargetPos && (isSeatedPose || friend.turnTimer <= 0)) {
+        const dx = gazeTargetPos.x - friend.pos.x;
+        const dz = gazeTargetPos.z - friend.pos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > 0.04 && dSq < gazeMaxDistSq) {
+          const toTarget = Math.atan2(-dx, -dz);
+          const relYaw = wrapAngle(toTarget - friend.yaw);
+          const maxAngle = isSeatedPose ? 1.35 : 1.1;
+          if (Math.abs(relYaw) < maxAngle) {
+            headY = THREE.MathUtils.clamp(relYaw * 0.52, -0.58, 0.58);
+          }
         }
       }
     }
@@ -1556,9 +1953,17 @@ export function createTheaterplatzFriends(
       rArmZ = 2.52 + waveSwing;
       rForeX = 0.16;
       rForeY = 0;
-      if (groupWaveTimer > 0 && friend.profile.style !== 'swapnil' && friend.profile.style !== 'rajeet') {
-        // Double-cheer celebratory jump-sway energy
+      if (
+        !isSeatedPose &&
+        groupWaveTimer > 0 &&
+        friend.profile.style !== 'swapnil' &&
+        friend.profile.style !== 'rajeet'
+      ) {
+        // Double-cheer celebratory jump-sway energy (only while standing!)
         friend.charGroup.position.y += Math.abs(Math.sin(elapsed * 7.2 + p)) * 0.085;
+      } else if (isSeatedPose && groupWaveTimer > 0) {
+        torsoX += -0.05;
+        friend.charGroup.position.y += Math.abs(Math.sin(elapsed * 6.5 + p)) * 0.018;
       }
     }
 
@@ -1616,17 +2021,79 @@ export function createTheaterplatzFriends(
       }
     }
 
+    // Casual living mingling while seated at the long table (max 1–2 friends up at once!)
+    if (formation === 'cafe' && inPlaza) {
+      cafeMingleCooldown -= safeDt;
+      if (cafeMingleCooldown <= 0) {
+        const activeMinglers = friends.filter((fr) => fr.mingleState !== 'seated').length;
+        if (activeMinglers < MAX_CAFE_MINGLERS) {
+          const seatedPool = friends.filter(
+            (fr) => fr.anchorSeated && fr.mingleState === 'seated' && !fr.moving
+          );
+          if (seatedPool.length > 0) {
+            const chosen = seatedPool[Math.floor(Math.random() * seatedPool.length)];
+            const strollTarget = pickMingleTarget(chosen, playerPos);
+            chosen.waypoints = buildWaypoints(
+              chosen.pos.x,
+              chosen.pos.z,
+              true,
+              strollTarget.x,
+              strollTarget.z,
+              false
+            );
+            chosen.targetPos.copy(strollTarget);
+            chosen.targetYaw = Math.atan2(
+              -(playerPos.x - strollTarget.x),
+              -(playerPos.z - strollTarget.z)
+            );
+            chosen.mingleState = 'walking_out';
+            chosen.moving = true;
+            chosen.turnTimer = 0;
+          }
+        }
+        cafeMingleCooldown = 10.0 + Math.random() * 4.0;
+      }
+    }
+
     for (const friend of friends) {
       if (friend.waveTimer > 0) friend.waveTimer = Math.max(0, friend.waveTimer - safeDt);
       if (friend.talkTimer > 0) friend.talkTimer = Math.max(0, friend.talkTimer - safeDt);
       if (friend.turnTimer > 0) friend.turnTimer = Math.max(0, friend.turnTimer - safeDt);
 
-      updateMovement(friend, safeDt);
+      // Handle lingering duration before walking smoothly back around the table to their seat
+      if (formation === 'cafe' && friend.mingleState === 'mingling' && !friend.moving) {
+        friend.mingleTimer -= safeDt;
+        const dxP = playerPos.x - friend.pos.x;
+        const dzP = playerPos.z - friend.pos.z;
+        if (dxP * dxP + dzP * dzP < 10 * 10) {
+          friend.targetYaw = Math.atan2(-dxP, -dzP);
+        }
+        if (friend.mingleTimer <= 0) {
+          friend.waypoints = buildWaypoints(
+            friend.pos.x,
+            friend.pos.z,
+            false,
+            friend.seatPos.x,
+            friend.seatPos.z,
+            friend.anchorSeated
+          );
+          friend.targetPos.copy(friend.seatPos);
+          friend.targetYaw = friend.seatYaw;
+          friend.mingleState = 'walking_back';
+          friend.moving = true;
+          friend.turnTimer = 0;
+        }
+      }
+
+      updateMovement(friend, safeDt, playerPos, onSpeak);
       animateFriend(friend, elapsed, playerPos);
 
       friend.group.position.copy(friend.pos);
       friend.group.rotation.y = friend.yaw;
-      friend.nameBadge.position.y = BADGE_Y;
+      const isSeatedPose =
+        friend.anchorSeated && !friend.moving && friend.mingleState === 'seated';
+      const targetBadgeY = isSeatedPose ? SEATED_BADGE_Y : BADGE_Y;
+      friend.nameBadge.position.y += (targetBadgeY - friend.nameBadge.position.y) * Math.min(1, safeDt * 12);
     }
   };
 
@@ -1635,12 +2102,13 @@ export function createTheaterplatzFriends(
     skitTimer = 0;
     groupWaveTimer = 0;
     ambientTimer = 7.8;
+    cafeMingleCooldown = 10.5 + Math.random() * 3.5;
     lastSpeakerIndex = -1;
-    applyFormationTargets('roam', true);
+    applyFormationTargets('cafe', true);
   };
 
-  // Ensure initial ground snap matches plaza
-  applyFormationTargets('roam', true);
+  // Spawn all 10 friends immediately seated cleanly at the Long Table ('cafe' mode)!
+  applyFormationTargets('cafe', true);
 
   return {
     group,

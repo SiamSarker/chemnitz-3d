@@ -306,15 +306,15 @@ function quickTravel(target: QuickTravelTarget): void {
     cameraController.setAngles(-1.57, 0.28, 10.6);
     hud.showToast('TU Chemnitz Campus', 'Feuer & Chill circle with Foyez, Jami, Mehedi, Sunny & Masud!', 3.2);
   } else {
-    player.position.set(-54.5, getCombinedGroundHeight(-54.5, -327), -327);
-    player.yaw = Math.PI / 2;
-    player.group.rotation.y = Math.PI / 2;
+    player.position.set(-63.05, getCombinedGroundHeight(-63.05, -314.6), -314.6);
+    player.yaw = 0;
+    player.group.rotation.y = 0;
     player.velocity.set(0, 0, 0);
-    cameraController.setAngles(0.32, 0.22, 13.8);
+    cameraController.setAngles(1.98, 0.28, 12.4);
     hud.showToast(
-      'Theaterplatz Chemnitz',
-      'Reunion with Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi & Mizan!',
-      4.0
+      'Theaterplatz Long Table',
+      'Press [E] to sit with Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi & Mizan!',
+      4.2
     );
   }
 }
@@ -355,11 +355,11 @@ function handleReunionAction(action: ReunionAction): void {
       );
     } else if (next === 'cafe') {
       const sc = theaterplatz.siamCafeSpot;
-      player.position.copy(sc.pos);
+      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -314.7), -314.7);
       player.yaw = sc.yaw;
       player.group.rotation.y = sc.yaw;
       player.velocity.set(0, 0, 0);
-      cameraController.setAngles(0, 0.24, 12.6);
+      cameraController.setAngles(1.98, 0.28, 12.4);
     }
     return;
   }
@@ -430,6 +430,8 @@ function onKeyDown(e: KeyboardEvent): void {
     cycleLighting();
   } else if (code === 'KeyG') {
     toggleGlassesAction();
+  } else if (code === 'KeyH' && (state === 'RUSH' || state === 'FREEROAM')) {
+    hud.toggleHelp();
   } else if (code === 'KeyM') {
     toggleMuteAction();
   } else if (code === 'KeyB' && (state === 'RUSH' || state === 'FREEROAM')) {
@@ -724,8 +726,28 @@ function computeActiveInteractable(): Interactable | null {
     }
   }
 
-  // Theaterplatz Reunion friends chat (Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi, Mizan)
-  consider(reunion.getInteractable(player.position));
+  // Theaterplatz Reunion friends chat / Long Dining Table sit
+  const reunionInt = reunion.getInteractable(player.position);
+  if (reunionInt && reunionInt.active) {
+    if (reunionInt.id === 'reunion-table-sit') {
+      consider({
+        ...reunionInt,
+        onInteract: () => {
+          benchStandPos.set(-63.05, 0.16, -314.7);
+          player.setSitting(true, theaterplatz.siamCafeSpot.pos, theaterplatz.siamCafeSpot.yaw);
+          cameraController.setAngles(1.98, 0.28, 11.4);
+          sound.playCheersClink();
+          hud.showToast(
+            'Theaterplatz Table',
+            'Seated with everyone! Drag to orbit or press [1]-[3] / [P]!',
+            3.8
+          );
+        },
+      });
+    } else {
+      consider(reunionInt);
+    }
+  }
 
   // Campus soccer ball power-kick
   consider(streetLife.getBallInteractable(player.position, player.yaw));
@@ -947,7 +969,7 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   bib: { x: 12.5, z: -305, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 14.0 },
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
   squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
-  theaterplatz: { x: -55.0, z: -327, yaw: Math.PI / 2, cYaw: 0.35, cPitch: 0.22, cDist: 16.5 },
+  theaterplatz: { x: -63.05, z: -314.6, yaw: 0, cYaw: 1.98, cPitch: 0.28, cDist: 12.4 },
   'reunion-photo': { x: -62.0, z: -347.2, yaw: Math.PI, cYaw: 0, cPitch: 0.11, cDist: 19.0 },
 };
 
@@ -982,8 +1004,8 @@ if (initialView && qaViews[initialView]) {
   qaApi.setCamera(v.cYaw, v.cPitch, v.cDist);
   if (initialView === 'reunion-photo') {
     reunion.setFormation('photo');
-    // Pre-warm friends onto the Opernhaus steps cleanly (dt <= 0.05 inside update)
-    for (let i = 0; i < 180; i++) {
+    // Pre-warm friends cleanly from the long dining table onto the Opernhaus steps
+    for (let i = 0; i < 240; i++) {
       reunion.update(0.05, i * 0.05, player.position, true, () => {});
     }
     const sp = theaterplatz.siamPhotoSpot;

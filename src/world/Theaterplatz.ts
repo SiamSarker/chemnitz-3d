@@ -1362,6 +1362,487 @@ function buildCafeTerrace(
   group.add(cafe);
 }
 
+function buildLongDiningPavilion(
+  group: THREE.Group,
+  colliders: AABB[],
+  nightGlows: NightGlowRef[]
+): { update: (elapsed: number, isNight: boolean) => void } {
+  const centerX = -62.0;
+  const centerZ = -317.5;
+  const pavilion = new THREE.Group();
+  pavilion.position.set(centerX, PLAZA_Y, centerZ);
+
+  // Materials
+  const oakTopMat = stdMat(0x8d5b34, 0.78, 0.03);
+  const oakPlankAltMat = stdMat(0x7e4f2b, 0.82, 0.02);
+  const timberPostMat = stdMat(0x633f24, 0.88, 0.02);
+  const ironMat = stdMat(0x25282e, 0.48, 0.62);
+  const stoneBaseMat = stdMat(0x88847c, 0.9, 0.04);
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0x22252a });
+  const bulbMat = makeGlowMat(nightGlows, 0xfff3c4, 0xffbe5c, 2.8, 0.35, 0.16);
+  const ceramicCream = stdMat(0xf5efe2, 0.52, 0.05);
+  const ceramicSlate = stdMat(0xdce3e8, 0.55, 0.06);
+  const ceramicTerra = stdMat(0xc96f4a, 0.58, 0.04);
+  const ceramicSage = stdMat(0x7a967e, 0.58, 0.04);
+  const mugMats = [ceramicCream, ceramicSlate, ceramicTerra, ceramicSage];
+  const teaLiquidMat = stdMat(0x5d3216, 0.25, 0.1);
+  const plateMat = stdMat(0xfaf6ee, 0.48, 0.05);
+  const singaraMat = stdMat(0xc98935, 0.76, 0.02);
+  const singaraDarkMat = stdMat(0xb57526, 0.78, 0.02);
+  const chutneyMat = stdMat(0x9e2b25, 0.35, 0.08);
+  const teapotMat = stdMat(0xb84a2d, 0.38, 0.18);
+  const brassMat = stdMat(0xd4af5a, 0.3, 0.78);
+  const laptopSilver = stdMat(0xc7cdd4, 0.28, 0.72);
+  const laptopKeyMat = stdMat(0x2c3038, 0.65, 0.2);
+  const laptopScreenMat = makeGlowMat(
+    nightGlows,
+    0x4bd8ff,
+    0x27c5ff,
+    2.2,
+    0.75,
+    0.15
+  );
+  const coverMat = stdMat(0x26445f, 0.78, 0.04);
+  const paperMat = stdMat(0xf7f2e6, 0.88, 0.01);
+  const inkLineMat = stdMat(0x5a6573, 0.9, 0.0);
+  const penMat = stdMat(0x1f3a60, 0.35, 0.45);
+
+  // 1) Long Rustic Oak Mess-Hall / Biergarten Table
+  // Length 12.6m (x ∈ [-68.3, -55.7]), width 1.45m (z ∈ [-318.22, -316.78]), top at y = PLAZA_Y + 0.78
+  const tableLen = 12.6;
+  const tableW = 1.45;
+  const tableTopY = 0.78;
+  const tableThick = 0.1;
+
+  // Multi-plank rustic oak tabletop flush at y = 0.78
+  const plankCount = 4;
+  const plankGap = 0.025;
+  const plankW = (tableW - plankGap * (plankCount - 1)) / plankCount;
+  for (let i = 0; i < plankCount; i++) {
+    const pz = -tableW / 2 + plankW / 2 + i * (plankW + plankGap);
+    const plank = makeBox(
+      tableLen,
+      tableThick,
+      plankW,
+      i % 2 === 0 ? oakTopMat : oakPlankAltMat
+    );
+    plank.position.set(0, tableTopY - tableThick / 2, pz);
+    pavilion.add(plank);
+  }
+  // Underside cross battens
+  for (const bx of [-5.2, -2.0, 2.0, 5.2]) {
+    const batten = makeBox(0.14, 0.06, tableW - 0.12, ironMat);
+    batten.position.set(bx, tableTopY - tableThick - 0.03, 0);
+    pavilion.add(batten);
+  }
+  // Dark-iron trestle legs (3 pairs) + central stretcher bar
+  const legH = tableTopY - tableThick;
+  for (const lx of [-5.0, 0.0, 5.0]) {
+    for (const side of [-1, 1]) {
+      const leg = makeBox(0.08, legH, 0.08, ironMat);
+      leg.position.set(lx, legH / 2, side * 0.52);
+      leg.rotation.x = side * -0.14;
+      pavilion.add(leg);
+    }
+    const crossBar = makeBox(0.07, 0.07, 1.12, ironMat);
+    crossBar.position.set(lx, 0.24, 0);
+    pavilion.add(crossBar);
+    const footBar = makeBox(0.12, 0.04, 1.24, ironMat);
+    footBar.position.set(lx, 0.02, 0);
+    pavilion.add(footBar);
+  }
+  const stretcher = makeBox(10.1, 0.07, 0.09, ironMat);
+  stretcher.position.set(0, 0.24, 0);
+  pavilion.add(stretcher);
+
+  // ONLY 1 collider for the table (NO bench colliders)
+  addCollider(colliders, centerX, centerZ, 12.6, 1.5, 1.1);
+
+  // 2) Two Long Communal Wooden Benches (no backrests)
+  // Seat top at y = PLAZA_Y + 0.46, length 12.4m, depth 0.44m
+  const benchLen = 12.4;
+  const benchDepth = 0.44;
+  const benchTopY = 0.46;
+  const benchThick = 0.07;
+  for (const benchZ of [-1.25, 1.25]) {
+    // Two oak seat planks
+    const bPlankW = (benchDepth - 0.02) / 2;
+    for (let i = 0; i < 2; i++) {
+      const plank = makeBox(
+        benchLen,
+        benchThick,
+        bPlankW,
+        i === 0 ? oakTopMat : oakPlankAltMat
+      );
+      plank.position.set(
+        0,
+        benchTopY - benchThick / 2,
+        benchZ + (i === 0 ? -bPlankW / 2 - 0.01 : bPlankW / 2 + 0.01)
+      );
+      pavilion.add(plank);
+    }
+    // Dark-iron bench legs
+    const bLegH = benchTopY - benchThick;
+    for (const bx of [-5.2, -1.75, 1.75, 5.2]) {
+      for (const lz of [-0.14, 0.14]) {
+        const leg = makeBox(0.055, bLegH, 0.055, ironMat);
+        leg.position.set(bx, bLegH / 2, benchZ + lz);
+        pavilion.add(leg);
+      }
+      const bTie = makeBox(0.05, 0.04, 0.34, ironMat);
+      bTie.position.set(bx, 0.14, benchZ);
+      pavilion.add(bTie);
+    }
+    const bRail = makeBox(10.45, 0.045, 0.05, ironMat);
+    bRail.position.set(0, 0.14, benchZ);
+    pavilion.add(bRail);
+  }
+
+  // 3) Table-Top Props (flush on y = tableTopY = 0.78)
+  interface SteamWisp {
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    baseX: number;
+    baseZ: number;
+    phase: number;
+    speed: number;
+  }
+  const steamWisps: SteamWisp[] = [];
+  const steamGeo = new THREE.SphereGeometry(0.032, 6, 5);
+  const mugGeo = new THREE.CylinderGeometry(0.048, 0.04, 0.11, 10);
+  const teaTopGeo = new THREE.CircleGeometry(0.042, 8);
+  const handleGeo = new THREE.TorusGeometry(0.026, 0.008, 6, 8, Math.PI);
+
+  const addMug = (
+    localX: number,
+    localZ: number,
+    matIdx: number,
+    handleRotY: number
+  ) => {
+    const mug = new THREE.Group();
+    mug.position.set(localX, tableTopY, localZ);
+
+    const body = new THREE.Mesh(mugGeo, mugMats[matIdx % mugMats.length]);
+    body.position.y = 0.055;
+    body.castShadow = true;
+    mug.add(body);
+
+    const tea = new THREE.Mesh(teaTopGeo, teaLiquidMat);
+    tea.rotation.x = -Math.PI / 2;
+    tea.position.y = 0.104;
+    mug.add(tea);
+
+    const handle = new THREE.Mesh(handleGeo, mugMats[matIdx % mugMats.length]);
+    handle.position.set(
+      Math.cos(handleRotY) * 0.044,
+      0.058,
+      Math.sin(handleRotY) * 0.044
+    );
+    handle.rotation.y = -handleRotY;
+    handle.rotation.z = -Math.PI / 2;
+    mug.add(handle);
+
+    pavilion.add(mug);
+
+    // Subtle rising steam wisp
+    const sMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+    });
+    const wisp = new THREE.Mesh(steamGeo, sMat);
+    wisp.position.set(localX, tableTopY + 0.14, localZ);
+    pavilion.add(wisp);
+    steamWisps.push({
+      mesh: wisp,
+      mat: sMat,
+      baseX: localX,
+      baseZ: localZ,
+      phase: (localX * 0.73 + localZ * 1.41 + matIdx) % 1,
+      speed: 0.42 + (matIdx % 3) * 0.08,
+    });
+  };
+
+  // 5 North Bench mugs (shifted slightly beside laptop/notebook for Rajeet & Anas)
+  const northMugs: [number, number, number][] = [
+    [-4.12, -0.42, 0], // Anas (offset from open notebook at -4.6)
+    [-2.3, -0.42, 1], // Sooha
+    [0.52, -0.42, 2], // Rajeet (offset from open laptop at 0.0)
+    [2.3, -0.42, 3], // Shakil
+    [4.6, -0.42, 0], // Swapnil
+  ];
+  for (const [mx, mz, idx] of northMugs) {
+    addMug(mx, mz, idx, Math.PI * 0.25);
+  }
+  // 6 South Bench mugs
+  const southMugs: [number, number, number][] = [
+    [-5.25, 0.42, 1], // Aurpy
+    [-3.15, 0.42, 2], // Jannatul
+    [-1.05, 0.42, 0], // Siam
+    [1.05, 0.42, 3], // Mahi
+    [3.15, 0.42, 1], // Jobayer
+    [5.25, 0.42, 2], // Mizan
+  ];
+  for (const [mx, mz, idx] of southMugs) {
+    addMug(mx, mz, idx, -Math.PI * 0.25);
+  }
+
+  // 3 Plates of golden triangular singara / snacks down centerline (world x = -65.5, -62.0, -58.5)
+  const plateGeo = new THREE.CylinderGeometry(0.24, 0.19, 0.025, 16);
+  const singaraGeo = new THREE.ConeGeometry(0.058, 0.068, 3);
+  const chutneyBowlGeo = new THREE.CylinderGeometry(0.055, 0.042, 0.036, 10);
+  const chutneyTopGeo = new THREE.CircleGeometry(0.048, 8);
+  for (const px of [-3.5, 0.0, 3.5]) {
+    const pGroup = new THREE.Group();
+    pGroup.position.set(px, tableTopY, 0);
+
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.position.y = 0.0125;
+    plate.receiveShadow = true;
+    pGroup.add(plate);
+
+    // 5 golden crispy triangular singaras arranged casually on each plate
+    const sOffsets: [number, number, number][] = [
+      [-0.08, -0.06, 0.3],
+      [0.08, -0.07, 1.4],
+      [-0.09, 0.06, 2.2],
+      [0.06, 0.08, 0.8],
+      [-0.01, 0.0, 1.9],
+    ];
+    for (let s = 0; s < sOffsets.length; s++) {
+      const [sx, sz, rot] = sOffsets[s];
+      const singara = new THREE.Mesh(
+        singaraGeo,
+        s % 2 === 0 ? singaraMat : singaraDarkMat
+      );
+      singara.position.set(sx, s === 4 ? 0.062 : 0.045, sz);
+      singara.rotation.set(s === 4 ? 0.28 : 0.18, rot, s % 2 === 0 ? 0.2 : -0.15);
+      singara.castShadow = true;
+      pGroup.add(singara);
+    }
+
+    // Small red chutney dip bowl on plate rim
+    const bowl = new THREE.Mesh(chutneyBowlGeo, ceramicCream);
+    bowl.position.set(0.12, 0.032, -0.01);
+    pGroup.add(bowl);
+    const chutney = new THREE.Mesh(chutneyTopGeo, chutneyMat);
+    chutney.rotation.x = -Math.PI / 2;
+    chutney.position.set(0.12, 0.048, -0.01);
+    pGroup.add(chutney);
+
+    pavilion.add(pGroup);
+  }
+
+  // Cha teapot / thermos flask near center (world -60.4, -317.5 -> local +1.6, 0)
+  const pot = new THREE.Group();
+  pot.position.set(1.6, tableTopY, 0);
+  const potBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.105, 0.2, 12),
+    teapotMat
+  );
+  potBody.position.y = 0.1;
+  potBody.castShadow = true;
+  pot.add(potBody);
+  const potCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.072, 0.082, 0.03, 12),
+    brassMat
+  );
+  potCollar.position.y = 0.21;
+  pot.add(potCollar);
+  const potLid = new THREE.Mesh(
+    new THREE.ConeGeometry(0.07, 0.065, 12),
+    teapotMat
+  );
+  potLid.position.y = 0.255;
+  pot.add(potLid);
+  const potKnob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), brassMat);
+  potKnob.position.y = 0.292;
+  pot.add(potKnob);
+  const spout = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.024, 0.14, 8),
+    brassMat
+  );
+  spout.position.set(-0.1, 0.135, 0);
+  spout.rotation.z = 0.72;
+  pot.add(spout);
+  const potHandle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.058, 0.011, 6, 12, Math.PI),
+    ironMat
+  );
+  potHandle.position.set(0.088, 0.115, 0);
+  potHandle.rotation.z = -Math.PI / 2;
+  pot.add(potHandle);
+  pavilion.add(pot);
+
+  // Pot steam wisp
+  const pSteamMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  const pSteam = new THREE.Mesh(steamGeo, pSteamMat);
+  pSteam.position.set(1.44, tableTopY + 0.22, 0);
+  pavilion.add(pSteam);
+  steamWisps.push({
+    mesh: pSteam,
+    mat: pSteamMat,
+    baseX: 1.44,
+    baseZ: 0,
+    phase: 0.2,
+    speed: 0.36,
+  });
+
+  // Rajeet's glowing open silver laptop in front of his North Bench seat
+  // (world x = -62.0, z = -317.88 -> local x = 0.0, z = -0.38; screen angled toward Rajeet at -Z)
+  const laptop = new THREE.Group();
+  laptop.position.set(0.0, tableTopY, -0.38);
+  const lapBase = makeBox(0.36, 0.018, 0.25, laptopSilver);
+  lapBase.position.y = 0.009;
+  laptop.add(lapBase);
+  const keyboard = makeBox(0.3, 0.004, 0.12, laptopKeyMat);
+  keyboard.position.set(0, 0.02, 0.02);
+  laptop.add(keyboard);
+  const trackpad = makeBox(0.1, 0.003, 0.06, stdMat(0xadb4bc, 0.35, 0.55));
+  trackpad.position.set(0, 0.02, -0.075);
+  laptop.add(trackpad);
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.018, 0.12);
+  lidPivot.rotation.x = 0.34; // tilted back cleanly for Rajeet seated at -Z
+  const lidBack = makeBox(0.36, 0.24, 0.014, laptopSilver);
+  lidBack.position.set(0, 0.12, 0);
+  lidPivot.add(lidBack);
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.325, 0.205),
+    laptopScreenMat
+  );
+  screen.position.set(0, 0.12, -0.008);
+  screen.rotation.y = Math.PI; // faces -Z directly toward Rajeet on the North Bench
+  lidPivot.add(screen);
+  laptop.add(lidPivot);
+  pavilion.add(laptop);
+
+  // Anas's open notebook & pen in front of his North Bench seat
+  // (world x = -66.6, z = -317.88 -> local x = -4.6, z = -0.38)
+  const notebook = new THREE.Group();
+  notebook.position.set(-4.6, tableTopY, -0.38);
+  notebook.rotation.y = 0.08;
+  const cover = makeBox(0.36, 0.01, 0.25, coverMat);
+  cover.position.y = 0.005;
+  notebook.add(cover);
+  const pageL = makeBox(0.165, 0.014, 0.23, paperMat);
+  pageL.position.set(-0.085, 0.014, 0);
+  notebook.add(pageL);
+  const pageR = makeBox(0.165, 0.014, 0.23, paperMat);
+  pageR.position.set(0.085, 0.014, 0);
+  notebook.add(pageR);
+  for (let l = 0; l < 4; l++) {
+    const lineL = makeBox(0.12, 0.002, 0.008, inkLineMat);
+    lineL.position.set(-0.085, 0.022, -0.07 + l * 0.042);
+    notebook.add(lineL);
+    const lineR = makeBox(0.12, 0.002, 0.008, inkLineMat);
+    lineR.position.set(0.085, 0.022, -0.07 + l * 0.042);
+    notebook.add(lineR);
+  }
+  const pen = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.007, 0.006, 0.17, 6),
+    penMat
+  );
+  pen.rotation.x = Math.PI / 2;
+  pen.rotation.z = -0.35;
+  pen.position.set(0.22, 0.007, -0.01);
+  notebook.add(pen);
+  pavilion.add(notebook);
+
+  // 4) Timber Pavilion Corner Posts (world x = -69.6 / -54.4, z = -320.4 / -314.6, height 3.85m)
+  const postX = 7.6;
+  const postZ = 2.9;
+  const postH = 3.85;
+  const postCorners: [number, number][] = [
+    [-postX, -postZ],
+    [postX, -postZ],
+    [-postX, postZ],
+    [postX, postZ],
+  ];
+  for (const [px, pz] of postCorners) {
+    const base = makeBox(0.38, 0.22, 0.38, stoneBaseMat);
+    base.position.set(px, 0.11, pz);
+    pavilion.add(base);
+
+    const post = makeBox(0.26, postH - 0.22, 0.26, timberPostMat);
+    post.position.set(px, 0.22 + (postH - 0.22) / 2, pz);
+    pavilion.add(post);
+
+    const cap = makeBox(0.36, 0.12, 0.36, ironMat);
+    cap.position.set(px, postH + 0.02, pz);
+    pavilion.add(cap);
+
+    addCollider(colliders, centerX + px, centerZ + pz, 0.36, 0.36, postH);
+  }
+
+  // Sagging overhead warm glowing fairy lights
+  const lightSpans: [[number, number], [number, number], number][] = [
+    [postCorners[0], postCorners[1], 0.52], // north edge
+    [postCorners[2], postCorners[3], 0.52], // south edge
+    [postCorners[0], postCorners[2], 0.34], // west edge
+    [postCorners[1], postCorners[3], 0.34], // east edge
+    [postCorners[0], postCorners[3], 0.62], // diagonal X
+    [postCorners[1], postCorners[2], 0.62], // diagonal X
+    [[-postX, 0], [postX, 0], 0.45], // centerline over table
+  ];
+  const bulbGeo = new THREE.IcosahedronGeometry(0.072, 0);
+  for (const [[x1, z1], [x2, z2], sagAmt] of lightSpans) {
+    const pts: THREE.Vector3[] = [];
+    const segs = 10;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const sag = Math.sin(t * Math.PI) * sagAmt;
+      const p = new THREE.Vector3(
+        x1 + (x2 - x1) * t,
+        postH - 0.06 - sag,
+        z1 + (z2 - z1) * t
+      );
+      pts.push(p);
+      if (i > 0 && i < segs) {
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        bulb.position.set(p.x, p.y - 0.075, p.z);
+        pavilion.add(bulb);
+      }
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const wire = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 12, 0.015, 4, false),
+      wireMat
+    );
+    pavilion.add(wire);
+  }
+
+  // Cozy warm overhead point light (brighter at night)
+  const overheadLight = new THREE.PointLight(0xffb85c, 0.45, 18, 1.5);
+  overheadLight.position.set(0, 3.15, 0);
+  pavilion.add(overheadLight);
+
+  group.add(pavilion);
+
+  const update = (elapsed: number, isNight: boolean) => {
+    overheadLight.intensity = isNight ? 2.6 : 0.45;
+    for (const w of steamWisps) {
+      const t = (elapsed * w.speed + w.phase) % 1;
+      w.mesh.position.set(
+        w.baseX + Math.sin(elapsed * 1.9 + w.phase * 6.28) * 0.025,
+        tableTopY + 0.13 + t * 0.24,
+        w.baseZ + Math.cos(elapsed * 1.5 + w.phase * 6.28) * 0.02
+      );
+      const scale = 0.55 + t * 1.15;
+      w.mesh.scale.setScalar(scale);
+      w.mat.opacity = (1 - t) * Math.min(1, t * 4) * (isNight ? 0.3 : 0.22);
+    }
+  };
+
+  return { update };
+}
+
 export function buildTheaterplatz(): TheaterplatzData {
   const group = new THREE.Group();
   const colliders: AABB[] = [];
@@ -1385,6 +1866,9 @@ export function buildTheaterplatz(): TheaterplatzData {
 
   // 5) Cozy European Café Terrace with Warm String Lights
   buildCafeTerrace(group, nightGlows);
+
+  // 5b) Two-sided Long Mess-Hall / Biergarten Dining Table Pavilion
+  const pavilion = buildLongDiningPavilion(group, colliders, nightGlows);
 
   // 6) Wrought-iron globe streetlamps (promenade + square perimeter, clear of Opera photo sightline!)
   const lampCoords: [number, number][] = [
@@ -1427,8 +1911,6 @@ export function buildTheaterplatz(): TheaterplatzData {
 
   // 8) European plaza benches around the square edges
   group.add(makeBench(-74.0, PLAZA_Y, -327.0, Math.PI / 2));
-  group.add(makeBench(-71.0, PLAZA_Y, -313.0, 0));
-  group.add(makeBench(-53.0, PLAZA_Y, -312.5, 0));
   group.add(makeBench(-39.5, PLAZA_Y, -334.0, -Math.PI / 2));
 
   // 9) Exact Friend Formation Anchors
@@ -1464,27 +1946,87 @@ export function buildTheaterplatz(): TheaterplatzData {
     { pos: new THREE.Vector3(-54.5, gY(-54.5, -347.2), -347.2), yaw: Math.PI },
   ];
 
-  // Tight café circle centered at (-54.5, 0.16, -320.5) radius 4.2m (clear of fountain & tables!)
-  const cafeCX = -54.5;
-  const cafeCZ = -320.5;
-  const cafeR = 4.2;
+  // Long Biergarten / Mess-Hall Dining Table Pavilion seating (all seated: true)
+  // South Bench centered at z = -316.25 (yaw = 0 faces -Z across table toward fountain & Opernhaus)
   const siamCafeSpot: FriendAnchor = {
-    pos: new THREE.Vector3(cafeCX, PLAZA_Y, cafeCZ + cafeR),
-    yaw: 0, // faces -Z toward circle center
+    pos: new THREE.Vector3(-63.05, PLAZA_Y, -316.25),
+    yaw: 0,
+    seated: true,
   };
-  const cafeSpots: FriendAnchor[] = Array.from({ length: 10 }, (_, i) => {
-    const theta = ((i + 1) / 11) * Math.PI * 2;
-    const x = cafeCX + Math.sin(theta) * cafeR;
-    const z = cafeCZ + Math.cos(theta) * cafeR;
-    const yaw = Math.atan2(-(cafeCX - x), -(cafeCZ - z));
-    return {
-      pos: new THREE.Vector3(x, PLAZA_Y, z),
-      yaw,
-      activity: i % 3 === 0 ? 'coffee' : 'chat',
-    };
-  });
+  const cafeSpots: FriendAnchor[] = [
+    // 0 Anas (North Bench, beside Sooha)
+    {
+      pos: new THREE.Vector3(-66.6, PLAZA_Y, -318.75),
+      yaw: Math.PI,
+      seated: true,
+      activity: 'teach',
+    },
+    // 1 Sooha (North Bench, beside Anas)
+    {
+      pos: new THREE.Vector3(-64.3, PLAZA_Y, -318.75),
+      yaw: Math.PI,
+      seated: true,
+      activity: 'couple',
+    },
+    // 2 Jannatul (South Bench)
+    {
+      pos: new THREE.Vector3(-65.15, PLAZA_Y, -316.25),
+      yaw: 0,
+      seated: true,
+      activity: 'coffee',
+    },
+    // 3 Aurpy (South Bench)
+    {
+      pos: new THREE.Vector3(-67.25, PLAZA_Y, -316.25),
+      yaw: 0,
+      seated: true,
+      activity: 'chat',
+    },
+    // 4 Rajeet (North Bench, laptop in front)
+    {
+      pos: new THREE.Vector3(-62.0, PLAZA_Y, -318.75),
+      yaw: Math.PI,
+      seated: true,
+      activity: 'tech',
+    },
+    // 5 Shakil (North Bench)
+    {
+      pos: new THREE.Vector3(-59.7, PLAZA_Y, -318.75),
+      yaw: Math.PI,
+      seated: true,
+      activity: 'coffee',
+    },
+    // 6 Swapnil (North Bench)
+    {
+      pos: new THREE.Vector3(-57.4, PLAZA_Y, -318.75),
+      yaw: Math.PI,
+      seated: true,
+      activity: 'music',
+    },
+    // 7 Jobayer (South Bench)
+    {
+      pos: new THREE.Vector3(-58.85, PLAZA_Y, -316.25),
+      yaw: 0,
+      seated: true,
+      activity: 'camera',
+    },
+    // 8 Mahi (South Bench)
+    {
+      pos: new THREE.Vector3(-60.95, PLAZA_Y, -316.25),
+      yaw: 0,
+      seated: true,
+      activity: 'chat',
+    },
+    // 9 Mizan (South Bench)
+    {
+      pos: new THREE.Vector3(-56.75, PLAZA_Y, -316.25),
+      yaw: 0,
+      seated: true,
+      activity: 'chat',
+    },
+  ];
 
-  // Lively spread around Theaterplatz within ~12m of the fountain
+  // Lively spread around Theaterplatz within ~12m of the fountain (clear of dining pavilion)
   const roamSpots: FriendAnchor[] = [
     // 0 Anas & 1 Sooha together near the Opernhaus steps
     { pos: new THREE.Vector3(-64.4, PLAZA_Y, -341.2), yaw: 2.6, activity: 'teach' },
@@ -1497,10 +2039,10 @@ export function buildTheaterplatz(): TheaterplatzData {
     { pos: new THREE.Vector3(-57.0, PLAZA_Y, -333.8), yaw: 0.4, activity: 'tech' },
     // 5 Shakil southwest of fountain
     { pos: new THREE.Vector3(-68.2, PLAZA_Y, -324.5), yaw: 1.2, activity: 'coffee' },
-    // 6 Swapnil south of fountain
-    { pos: new THREE.Vector3(-58.8, PLAZA_Y, -321.5), yaw: -2.2, activity: 'music' },
-    // 7 Jobayer south-southwest with camera facing Opera
-    { pos: new THREE.Vector3(-63.8, PLAZA_Y, -320.2), yaw: Math.PI, activity: 'camera' },
+    // 6 Swapnil south of fountain (clear of pavilion)
+    { pos: new THREE.Vector3(-58.5, PLAZA_Y, -323.0), yaw: -2.2, activity: 'music' },
+    // 7 Jobayer south-southwest with camera facing Opera (clear of pavilion)
+    { pos: new THREE.Vector3(-65.0, PLAZA_Y, -322.2), yaw: Math.PI, activity: 'camera' },
     // 8 Mahi at café chatting with Jannatul
     { pos: new THREE.Vector3(-48.8, PLAZA_Y, -323.0), yaw: -1.4, activity: 'chat' },
     // 9 Mizan east of fountain
@@ -1513,8 +2055,9 @@ export function buildTheaterplatz(): TheaterplatzData {
     roam: roamSpots,
   };
 
-  const update = (_dt: number, elapsed: number, _isNight: boolean) => {
+  const update = (_dt: number, elapsed: number, isNight: boolean) => {
     fountain.update(elapsed);
+    pavilion.update(elapsed, isNight);
   };
 
   return {
