@@ -37,9 +37,8 @@ export class CameraController {
   private distance = PLAY_DEFAULT_DISTANCE;
   private desiredDistance = PLAY_DEFAULT_DISTANCE;
 
-  private isDragging = false;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
+  private readonly activePointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist: number | null = null;
   private initialized = false;
 
   private readonly currentPos = new THREE.Vector3();
@@ -55,6 +54,7 @@ export class CameraController {
   constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement) {
     this.camera = camera;
     this.domElement = domElement;
+    this.domElement.style.touchAction = 'none';
 
     this.domElement.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove);
@@ -201,13 +201,22 @@ export class CameraController {
     this.domElement.removeEventListener('wheel', this.handleWheel);
   }
 
+  private getPinchDistance(): number | null {
+    if (this.activePointers.size < 2) return null;
+    const pts = Array.from(this.activePointers.values());
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  }
+
   private readonly handlePointerDown = (e: PointerEvent): void => {
     if (this.mode === 'TITLE') {
       return;
     }
-    this.isDragging = true;
-    this.lastPointerX = e.clientX;
-    this.lastPointerY = e.clientY;
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.activePointers.size === 2) {
+      this.lastPinchDist = this.getPinchDistance();
+    } else if (this.activePointers.size < 2) {
+      this.lastPinchDist = null;
+    }
     try {
       this.domElement.setPointerCapture(e.pointerId);
     } catch {
@@ -216,14 +225,38 @@ export class CameraController {
   };
 
   private readonly handlePointerMove = (e: PointerEvent): void => {
-    if (!this.isDragging || this.mode === 'TITLE') {
+    if (this.mode === 'TITLE') {
       return;
     }
-    const dx = e.clientX - this.lastPointerX;
-    const dy = e.clientY - this.lastPointerY;
-    this.lastPointerX = e.clientX;
-    this.lastPointerY = e.clientY;
+    const prev = this.activePointers.get(e.pointerId);
+    if (!prev) {
+      return;
+    }
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
 
+    // Two-finger pinch-to-zoom on touch devices
+    if (this.activePointers.size >= 2) {
+      const dist = this.getPinchDistance();
+      if (dist !== null && this.lastPinchDist !== null) {
+        const delta = this.lastPinchDist - dist;
+        if (this.mode === 'SELFIE') {
+          this.selfieZoom = THREE.MathUtils.clamp(this.selfieZoom + delta * 0.004, 0.72, 1.85);
+        } else {
+          this.desiredDistance = THREE.MathUtils.clamp(
+            this.desiredDistance + delta * 0.045,
+            MIN_DISTANCE,
+            MAX_DISTANCE
+          );
+        }
+      }
+      this.lastPinchDist = dist;
+      return;
+    }
+
+    // Single-finger drag orbit
     // Dragging right rotates view right (decreases CCW yaw around +Y)
     if (this.mode === 'SELFIE') {
       this.selfieNudgeYaw = THREE.MathUtils.clamp(this.selfieNudgeYaw - dx * 0.0028, -0.55, 0.55);
@@ -239,10 +272,13 @@ export class CameraController {
   };
 
   private readonly handlePointerUp = (e: PointerEvent): void => {
-    if (!this.isDragging) {
+    if (!this.activePointers.has(e.pointerId)) {
       return;
     }
-    this.isDragging = false;
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size < 2) {
+      this.lastPinchDist = null;
+    }
     try {
       this.domElement.releasePointerCapture(e.pointerId);
     } catch {

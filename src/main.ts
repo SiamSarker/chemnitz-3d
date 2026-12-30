@@ -20,6 +20,7 @@ import { Player } from './entities/Player';
 import { CameraController } from './systems/CameraController';
 import { QuestSystem } from './systems/QuestSystem';
 import { HUD } from './ui/HUD';
+import { MobileControls } from './ui/MobileControls';
 
 const appEl = document.getElementById('app');
 const hudEl = document.getElementById('hud-root');
@@ -405,6 +406,44 @@ const hud = new HUD(hudEl, {
   onReunionAction: handleReunionAction,
   onSnapPhoto: snapPngPhoto,
   onTogglePhotoMode: () => handleReunionAction('photo-mode'),
+  onInteract: () => {
+    sound.unlock();
+    const state = quest.getState();
+    if ((state === 'RUSH' || state === 'FREEROAM') && activeInteractable?.active) {
+      activeInteractable.onInteract();
+    }
+  },
+});
+
+const mobileControls = new MobileControls(hudEl, {
+  onInteract: () => {
+    sound.unlock();
+    const state = quest.getState();
+    if ((state === 'RUSH' || state === 'FREEROAM') && activeInteractable?.active) {
+      activeInteractable.onInteract();
+    }
+  },
+  onJump: () => {
+    sound.unlock();
+    const state = quest.getState();
+    if (state === 'RUSH' || state === 'FREEROAM') {
+      if (player.sitting) {
+        player.setSitting(false, benchStandPos);
+        sittingInCircle = false;
+      }
+      jumpQueued = true;
+    }
+  },
+  onBell: () => {
+    sound.unlock();
+    const state = quest.getState();
+    if (state === 'RUSH' || state === 'FREEROAM') {
+      player.ringBell();
+      tempBellPos.copy(player.position).add(new THREE.Vector3(0, 1.3, 0));
+      streetLife.scarePigeonsNear(player.position, 14);
+      particles.emitBurst(tempBellPos, 0xfbbf24, 6, 3.0);
+    }
+  },
 });
 
 // Keyboard events
@@ -787,6 +826,12 @@ function animate(now: number): void {
     if (keys.has('KeyD') || keys.has('ArrowRight')) input.right += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) input.right -= 1;
     input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const mobileInput = mobileControls.getInput();
+    if (mobileInput.forward !== 0 || mobileInput.right !== 0) {
+      input.forward = THREE.MathUtils.clamp(input.forward + mobileInput.forward, -1, 1);
+      input.right = THREE.MathUtils.clamp(input.right + mobileInput.right, -1, 1);
+      input.sprint = input.sprint || mobileInput.sprint;
+    }
     input.jump = jumpQueued;
     jumpQueued = false;
 
@@ -958,6 +1003,11 @@ function animate(now: number): void {
     reunionFormation: reunion.getFormation(),
     photoMode,
     activeLocation: getActiveLocation(),
+  });
+  mobileControls.update({
+    visible: (state === 'RUSH' || state === 'FREEROAM') && !photoMode,
+    interactLabel: activeInteractable ? activeInteractable.label : null,
+    onBike: player.onBike,
   });
 
   renderer.render(scene, camera);

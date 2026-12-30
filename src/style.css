@@ -37,6 +37,11 @@ body,
   user-select: none;
 }
 
+#app canvas {
+  display: block;
+  touch-action: none;
+}
+
 #hud-root {
   position: fixed;
   inset: 0;
@@ -1093,6 +1098,8 @@ body,
 
 /* Contextual [E] Interaction Prompt */
 .hud-prompt {
+  pointer-events: auto;
+  cursor: pointer;
   padding: 5px 12px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.86);
@@ -1443,5 +1450,215 @@ body,
     justify-content: flex-end;
     max-width: calc(100vw - 24px);
     border-radius: 14px;
+  }
+}
+
+/* ==================== MOBILE-ONLY TOUCH CONTROLS ==================== */
+
+.mobile-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+}
+
+.mobile-joystick {
+  position: absolute;
+  left: 16px;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  width: 112px;
+  height: 112px;
+  border-radius: 999px;
+  pointer-events: auto;
+  touch-action: none;
+  background: rgba(11, 18, 32, 0.42);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.mobile-joystick.active {
+  border-color: rgba(45, 212, 191, 0.72);
+  background: rgba(11, 18, 32, 0.56);
+}
+
+.mobile-joystick-ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+
+.mobile-joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(145deg, rgba(248, 250, 252, 0.9), rgba(148, 163, 184, 0.75));
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.mobile-actions {
+  position: absolute;
+  right: 16px;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.mobile-btn {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  min-width: 62px;
+  height: 62px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(11, 18, 32, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8fafc;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.mobile-btn.pressed {
+  transform: scale(0.92);
+  background: rgba(45, 212, 191, 0.38);
+  border-color: rgba(45, 212, 191, 0.9);
+}
+
+.mobile-btn-interact {
+  min-width: 66px;
+  height: 66px;
+  border-color: rgba(245, 197, 24, 0.85);
+  background: rgba(120, 53, 15, 0.72);
+  color: #fef3c7;
+  box-shadow: 0 8px 22px rgba(245, 197, 24, 0.28);
+}
+
+.mobile-btn-interact.pressed {
+  background: rgba(217, 119, 6, 0.86);
+  border-color: #fde047;
+}
+
+.mobile-btn-icon {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  color: #facc15;
+}
+
+.mobile-btn-text {
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.mobile-btn-bell {
+  min-width: 56px;
+  height: 56px;
+  border-color: rgba(45, 212, 191, 0.65);
+  color: #ccfbf1;
+}
+
+@media (max-width: 640px) {
+  .hud-objectives {
+    display: none;
+  }
+  .hud-topleft-stack {
+    top: 8px;
+    left: 8px;
+    width: auto;
+    max-width: calc(100vw - 16px);
+  }
+  .hud-travel-bar {
+    padding: 3px;
+    flex-wrap: nowrap;
+  }
+  .travel-pill {
+    font-size: 9.5px;
+    padding: 3px 7px;
+  }
+  .hud-controls {
+    top: 40px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 3px;
+    overflow-x: auto;
+  }
+  .ctrl-btn {
+    padding: 4px 6px;
+    font-size: 9.5px;
+  }
+  .ctrl-key {
+    display: none;
+  }
+  .hud-center-stack {
+    top: 74px;
+    gap: 4px;
+  }
+  .hud-center-row {
+    gap: 5px;
+  }
+  .hud-timer-pill {
+    padding: 4px 10px;
+  }
+  .timer-value {
+    font-size: 12px;
+  }
+  .hud-coffee-pill {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .hud-compass-pill {
+    padding: 3px 9px;
+    font-size: 10.5px;
+  }
+  .hud-bottom-stack {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+  }
+  .hud-toast {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(222px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+    padding: 6px 12px;
+  }
+  .mobile-joystick {
+    bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+    width: 102px;
+    height: 102px;
+  }
+  .mobile-actions {
+    bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+  }
+  .hud-crew-popover {
+    max-height: 44vh;
   }
 }

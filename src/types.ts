@@ -145,6 +145,7 @@ export interface HUDCallbacks {
   onReunionAction(action: ReunionAction): void;
   onSnapPhoto(): void;
   onTogglePhotoMode(): void;
+  onInteract?: () => void;
 }
 
 export interface FriendAnchor {

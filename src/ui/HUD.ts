@@ -516,6 +516,9 @@ export class HUD {
     this.btnCrewClose.addEventListener('click', () => {
       this.setCrewOpen(false);
     });
+    this.promptEl.addEventListener('click', () => {
+      this.callbacks.onInteract?.();
+    });
     document.addEventListener('pointerdown', (e) => {
       const target = e.target as Node | null;
       if (!target) return;
