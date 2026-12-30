@@ -3,6 +3,9 @@ import type * as THREE from 'three';
 export type GameState = 'TITLE' | 'RUSH' | 'FINISHED' | 'FREEROAM';
 export type TimePreset = 'golden' | 'day' | 'night';
 export type SquadAction = 'joke' | 'feuer' | 'cheers' | 'beckon';
+export type ReunionFormation = 'roam' | 'cafe' | 'photo';
+export type ReunionAction = 'cycle-formation' | 'wave' | 'banter' | 'photo-mode';
+export type QuickTravelTarget = 'home' | 'campus-circle' | 'theaterplatz';
 
 export interface AABB {
   minX: number;
@@ -138,6 +141,47 @@ export interface HUDCallbacks {
   onToggleGlasses(): void;
   onToggleMute(): void;
   onSquadAction(action: SquadAction): void;
+  onQuickTravel(target: QuickTravelTarget): void;
+  onReunionAction(action: ReunionAction): void;
+  onSnapPhoto(): void;
+  onTogglePhotoMode(): void;
+}
+
+export interface FriendAnchor {
+  pos: THREE.Vector3;
+  yaw: number;
+  seated?: boolean;
+  activity?: 'teach' | 'tech' | 'music' | 'camera' | 'coffee' | 'chat' | 'couple';
+}
+
+export interface TheaterplatzData {
+  group: THREE.Group;
+  center: THREE.Vector3;
+  photoCameraPos: { yaw: number; pitch: number; dist: number };
+  siamPhotoSpot: FriendAnchor;
+  siamCafeSpot: FriendAnchor;
+  friendSpots: Record<ReunionFormation, FriendAnchor[]>;
+  colliders: AABB[];
+  nightGlows: NightGlowRef[];
+  getGroundHeight(x: number, z: number): number | null;
+  update(dt: number, elapsed: number, isNight: boolean): void;
+}
+
+export interface ReunionAPI {
+  group: THREE.Group;
+  getFormation(): ReunionFormation;
+  cycleFormation(onSpeak: (name: string, text: string) => void): ReunionFormation;
+  setFormation(f: ReunionFormation, onSpeak?: (name: string, text: string) => void): void;
+  triggerAction(action: 'wave' | 'banter', onSpeak: (name: string, text: string) => void): void;
+  getInteractable(playerPos: THREE.Vector3): Interactable | null;
+  update(
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    inPlaza: boolean,
+    onSpeak: (name: string, text: string) => void
+  ): void;
+  reset(): void;
 }
 
 export interface SquadSeat {

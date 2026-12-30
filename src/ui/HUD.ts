@@ -1,4 +1,12 @@
-import type { GameState, HUDCallbacks, QuestSnapshot, SquadAction, TimePreset } from '../types';
+import type {
+  GameState,
+  HUDCallbacks,
+  QuestSnapshot,
+  QuickTravelTarget,
+  ReunionFormation,
+  SquadAction,
+  TimePreset,
+} from '../types';
 
 export interface HUDRuntimeState {
   timePreset: TimePreset;
@@ -7,7 +15,17 @@ export interface HUDRuntimeState {
   muted: boolean;
   prompt: string | null;
   inSquadCircle: boolean;
+  inTheaterplatz: boolean;
+  reunionFormation: ReunionFormation;
+  photoMode: boolean;
+  activeLocation: QuickTravelTarget;
 }
+
+const FORMATION_LABELS: Record<ReunionFormation, string> = {
+  roam: 'Mode: Roam',
+  cafe: 'Mode: Café',
+  photo: 'Mode: Group Photo',
+};
 
 const TIME_LABELS: Record<TimePreset, string> = {
   golden: 'Golden',
@@ -74,8 +92,16 @@ export class HUD {
   private btnMute!: HTMLButtonElement;
   private btnRestart!: HTMLButtonElement;
 
-  // Bottom bar
+  // Bottom bar & quick-travel / reunion / photo mode
+  private travelBarEl!: HTMLElement;
+  private travelButtons!: NodeListOf<HTMLButtonElement>;
   private squadBarEl!: HTMLElement;
+  private reunionBarEl!: HTMLElement;
+  private reunionFormationLabel!: HTMLElement;
+  private photoToolbarEl!: HTMLElement;
+  private photoToastEl!: HTMLElement;
+  private photoToastTitle!: HTMLElement;
+  private photoToastMessage!: HTMLElement;
   private promptEl!: HTMLElement;
   private toastEl!: HTMLElement;
   private toastTitle!: HTMLElement;
@@ -92,7 +118,9 @@ export class HUD {
   private finishCoffees!: HTMLElement;
 
   private toastTimeout: number | null = null;
+  private photoToastTimeout: number | null = null;
   private lastGameState: GameState | null = null;
+  private inPhotoMode = false;
 
   constructor(root: HTMLElement, callbacks: HUDCallbacks) {
     this.root = root;
@@ -110,22 +138,28 @@ export class HUD {
           <div class="hud-badge-line">CHEMNITZ • SAXONY • LIVE 3D</div>
           <h1 class="hud-title">CHEMNITZ RUSH</h1>
           <p class="hud-subtitle">
-            Siam Sarker's Way to TU Chemnitz &bull; Dr.-Salvador-Allende-Str. 4 &rarr; Reichenhainer Str. 70
+            Explore Chemnitz &bull; Meet the Campus Squad &amp; Theaterplatz Reunion (10 Friends!)
           </p>
           <div class="hud-key-pills">
             <span class="key-pill"><kbd>WASD</kbd> Move</span>
             <span class="key-pill"><kbd>Shift</kbd> Sprint</span>
             <span class="key-pill"><kbd>B</kbd> Bike</span>
             <span class="key-pill"><kbd>E</kbd> Interact</span>
+            <span class="key-pill"><kbd>P</kbd> Photo</span>
             <span class="key-pill"><kbd>G</kbd> Glasses</span>
             <span class="key-pill"><kbd>T</kbd> Sky</span>
           </div>
-          <div class="hud-title-actions">
-            <button type="button" class="btn-primary" data-action="start-rush">
-              Start Rush (2:00)
-            </button>
-            <button type="button" class="btn-secondary" data-action="start-freeroam">
-              Chill Free-Roam
+          <div class="hud-title-actions hud-title-actions-hero">
+            <div class="hud-title-actions-row">
+              <button type="button" class="btn-primary" data-action="start-freeroam">
+                Explore Chemnitz World
+              </button>
+              <button type="button" class="btn-reunion" data-action="title-theaterplatz">
+                Theaterplatz Reunion
+              </button>
+            </div>
+            <button type="button" class="btn-tertiary" data-action="start-rush">
+              Lecture Rush (2:00)
             </button>
           </div>
         </div>
@@ -133,25 +167,33 @@ export class HUD {
 
       <!-- ACTIVE IN-GAME HUD -->
       <div class="hud-ingame hidden" data-el="game-hud">
-        <!-- Top-Left: Objective Checklist -->
-        <aside class="hud-panel hud-objectives">
-          <div class="hud-panel-title">ROUTE OBJECTIVES</div>
-          <ul class="obj-list">
-            <li class="obj-item" data-el="check-kiosk">
-              <span class="obj-check" aria-hidden="true"></span>
-              <span class="obj-label">Grab Coffee &amp; Döner</span>
-              <span class="obj-bonus">+15s</span>
-            </li>
-            <li class="obj-item" data-el="check-tram">
-              <span class="obj-check" aria-hidden="true"></span>
-              <span class="obj-label">Pass Haltestelle / Tram</span>
-            </li>
-            <li class="obj-item" data-el="check-campus">
-              <span class="obj-check" aria-hidden="true"></span>
-              <span class="obj-label">Reach Hörsaalgebäude</span>
-            </li>
-          </ul>
-        </aside>
+        <!-- Top-Left: Objective Checklist + Compact Quick-Travel Bar -->
+        <div class="hud-topleft-stack">
+          <aside class="hud-panel hud-objectives">
+            <div class="hud-panel-title">ROUTE OBJECTIVES</div>
+            <ul class="obj-list">
+              <li class="obj-item" data-el="check-kiosk">
+                <span class="obj-check" aria-hidden="true"></span>
+                <span class="obj-label">Grab Coffee &amp; Döner</span>
+                <span class="obj-bonus">+15s</span>
+              </li>
+              <li class="obj-item" data-el="check-tram">
+                <span class="obj-check" aria-hidden="true"></span>
+                <span class="obj-label">Pass Haltestelle / Tram</span>
+              </li>
+              <li class="obj-item" data-el="check-campus">
+                <span class="obj-check" aria-hidden="true"></span>
+                <span class="obj-label">Reach Hörsaalgebäude</span>
+              </li>
+            </ul>
+          </aside>
+
+          <nav class="hud-panel hud-travel-bar" data-el="travel-bar" aria-label="Quick travel">
+            <button type="button" class="travel-pill" data-travel-target="home">Home</button>
+            <button type="button" class="travel-pill" data-travel-target="campus-circle">Campus Circle</button>
+            <button type="button" class="travel-pill" data-travel-target="theaterplatz">Theaterplatz</button>
+          </nav>
+        </div>
 
         <!-- Top-Center: Timer, Boost, Coffee, Floating Compass -->
         <div class="hud-center-stack">
@@ -234,6 +276,28 @@ export class HUD {
             </div>
           </div>
 
+          <div class="hud-reunion-bar hidden" data-el="reunion-bar" role="toolbar" aria-label="Theaterplatz Reunion Actions">
+            <span class="reunion-bar-badge">THEATERPLATZ REUNION &bull; 10 FRIENDS</span>
+            <div class="reunion-bar-actions">
+              <button type="button" class="reunion-btn" data-reunion-action="cycle-formation">
+                <span class="reunion-key">1</span>
+                <span class="reunion-label" data-el="reunion-formation-label">Mode: Roam</span>
+              </button>
+              <button type="button" class="reunion-btn" data-reunion-action="wave">
+                <span class="reunion-key">2</span>
+                <span class="reunion-label">Group Wave!</span>
+              </button>
+              <button type="button" class="reunion-btn" data-reunion-action="banter">
+                <span class="reunion-key">3</span>
+                <span class="reunion-label">Uni Adda Joke</span>
+              </button>
+              <button type="button" class="reunion-btn reunion-btn-photo" data-reunion-action="photo-mode">
+                <span class="reunion-key">P</span>
+                <span class="reunion-label">Photo Mode</span>
+              </button>
+            </div>
+          </div>
+
           <div class="hud-prompt hidden" data-el="prompt"></div>
 
           <div class="hud-panel hud-route-bar">
@@ -261,7 +325,22 @@ export class HUD {
           <kbd>WASD</kbd> Move &middot; <kbd>Shift</kbd> Sprint &middot; <kbd>Space</kbd> Jump &middot; <kbd>B</kbd> Bike &middot; <kbd>F</kbd> Bell
         </div>
         <div class="hud-corner-hints hud-corner-right" aria-label="Action controls">
-          <kbd>E</kbd> Interact &middot; <kbd>1-4</kbd> Squad &middot; <kbd>G</kbd> Glasses &middot; <kbd>T</kbd> Sky &middot; <kbd>M</kbd> Audio &middot; <kbd>R</kbd> Reset
+          <kbd>E</kbd> Interact &middot; <kbd>1-4</kbd> Squad &middot; <kbd>P</kbd> Photo &middot; <kbd>G</kbd> Glasses &middot; <kbd>T</kbd> Sky &middot; <kbd>M</kbd> Audio &middot; <kbd>R</kbd> Reset
+        </div>
+
+        <!-- Clean Photo Mode Toolbar (only visible in photoMode) -->
+        <div class="hud-photo-toolbar hidden" data-el="photo-toolbar" role="toolbar" aria-label="Photo mode controls">
+          <button type="button" class="photo-btn" data-photo-action="cycle-formation">Formation</button>
+          <button type="button" class="photo-btn" data-photo-action="wave">Wave!</button>
+          <button type="button" class="photo-btn" data-photo-action="cycle-time">Sky (T)</button>
+          <button type="button" class="photo-btn photo-btn-snap" data-photo-action="snap-photo">Snap PNG</button>
+          <button type="button" class="photo-btn photo-btn-exit" data-photo-action="exit-photo">Exit (P)</button>
+        </div>
+
+        <!-- Subtle temporary toast visible in Photo Mode -->
+        <div class="hud-photo-toast hidden" data-el="photo-toast" role="status" aria-live="polite">
+          <span class="photo-toast-title" data-el="photo-toast-title"></span>
+          <span class="photo-toast-message" data-el="photo-toast-message"></span>
         </div>
       </div>
 
@@ -329,7 +408,15 @@ export class HUD {
     this.btnMute = q<HTMLButtonElement>('[data-action="toggle-mute"]');
     this.btnRestart = q<HTMLButtonElement>('[data-action="restart"]');
 
+    this.travelBarEl = q('[data-el="travel-bar"]');
+    this.travelButtons = this.root.querySelectorAll<HTMLButtonElement>('[data-travel-target]');
     this.squadBarEl = q('[data-el="squad-bar"]');
+    this.reunionBarEl = q('[data-el="reunion-bar"]');
+    this.reunionFormationLabel = q('[data-el="reunion-formation-label"]');
+    this.photoToolbarEl = q('[data-el="photo-toolbar"]');
+    this.photoToastEl = q('[data-el="photo-toast"]');
+    this.photoToastTitle = q('[data-el="photo-toast-title"]');
+    this.photoToastMessage = q('[data-el="photo-toast-message"]');
     this.promptEl = q('[data-el="prompt"]');
     this.toastEl = q('[data-el="toast"]');
     this.toastTitle = q('[data-el="toast-title"]');
@@ -352,16 +439,59 @@ export class HUD {
     this.root.querySelectorAll('[data-action="start-freeroam"]').forEach((btn) => {
       btn.addEventListener('click', () => this.callbacks.onStartFreeRoam());
     });
+    this.root.querySelectorAll('[data-action="title-theaterplatz"]').forEach((btn) => {
+      btn.addEventListener('click', () => this.callbacks.onQuickTravel('theaterplatz'));
+    });
     this.btnTime.addEventListener('click', () => this.callbacks.onCycleTime());
     this.btnBike.addEventListener('click', () => this.callbacks.onToggleBike());
     this.btnGlasses.addEventListener('click', () => this.callbacks.onToggleGlasses());
     this.btnMute.addEventListener('click', () => this.callbacks.onToggleMute());
     this.btnRestart.addEventListener('click', () => this.callbacks.onRestart());
+    this.travelButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.travelTarget as QuickTravelTarget | undefined;
+        if (target) {
+          this.callbacks.onQuickTravel(target);
+        }
+        btn.blur();
+      });
+    });
     this.root.querySelectorAll<HTMLButtonElement>('[data-squad-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = btn.dataset.squadAction as SquadAction | undefined;
         if (action) {
           this.callbacks.onSquadAction(action);
+        }
+        btn.blur();
+      });
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-reunion-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.reunionAction as
+          | 'cycle-formation'
+          | 'wave'
+          | 'banter'
+          | 'photo-mode'
+          | undefined;
+        if (action) {
+          this.callbacks.onReunionAction(action);
+        }
+        btn.blur();
+      });
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-photo-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.photoAction;
+        if (action === 'cycle-formation') {
+          this.callbacks.onReunionAction('cycle-formation');
+        } else if (action === 'wave') {
+          this.callbacks.onReunionAction('wave');
+        } else if (action === 'cycle-time') {
+          this.callbacks.onCycleTime();
+        } else if (action === 'snap-photo') {
+          this.callbacks.onSnapPhoto();
+        } else if (action === 'exit-photo') {
+          this.callbacks.onTogglePhotoMode();
         }
         btn.blur();
       });
@@ -375,6 +505,28 @@ export class HUD {
   }
 
   public showToast(title: string, message: string, duration = 3.6): void {
+    if (this.inPhotoMode) {
+      this.photoToastTitle.textContent = title;
+      this.photoToastMessage.textContent = message;
+      this.photoToastEl.classList.remove('hidden', 'fade-out');
+      void this.photoToastEl.offsetWidth;
+      this.photoToastEl.classList.add('visible');
+
+      if (this.photoToastTimeout !== null) {
+        window.clearTimeout(this.photoToastTimeout);
+      }
+      this.photoToastTimeout = window.setTimeout(() => {
+        this.photoToastEl.classList.remove('visible');
+        this.photoToastEl.classList.add('fade-out');
+        window.setTimeout(() => {
+          if (this.photoToastEl.classList.contains('fade-out')) {
+            this.photoToastEl.classList.add('hidden');
+          }
+        }, 280);
+      }, duration * 1000);
+      return;
+    }
+
     this.toastTitle.textContent = title;
     this.toastMessage.textContent = message;
     this.toastEl.classList.remove('hidden', 'fade-out');
@@ -483,8 +635,27 @@ export class HUD {
     }
     this.btnMute.classList.toggle('muted', state.muted);
 
-    // Squad Hangout Action Bar (only visible inside the campfire circle)
-    this.squadBarEl.classList.toggle('hidden', !state.inSquadCircle);
+    // Clean Photo Mode toggle
+    if (this.inPhotoMode && !state.photoMode) {
+      this.photoToastEl.classList.add('hidden');
+      this.photoToastEl.classList.remove('visible', 'fade-out');
+    }
+    this.inPhotoMode = state.photoMode;
+    this.gameHud.classList.toggle('photo-mode', state.photoMode);
+    this.photoToolbarEl.classList.toggle('hidden', !state.photoMode);
+
+    // Quick-Travel bar active location highlight
+    this.travelBarEl.classList.toggle('hidden', state.photoMode);
+    this.travelButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.travelTarget === state.activeLocation);
+    });
+
+    // Squad Hangout Action Bar (only visible inside the campfire circle & not in photo mode)
+    this.squadBarEl.classList.toggle('hidden', !state.inSquadCircle || state.photoMode);
+
+    // Theaterplatz Reunion Action Bar (only visible in Theaterplatz & not in photo mode)
+    this.reunionBarEl.classList.toggle('hidden', !state.inTheaterplatz || state.photoMode);
+    this.reunionFormationLabel.textContent = FORMATION_LABELS[state.reunionFormation];
 
     // Contextual [E] interaction prompt
     if (state.prompt) {

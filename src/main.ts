@@ -1,6 +1,12 @@
 import './style.css';
 import * as THREE from 'three';
-import type { Interactable, PlayerInput, SquadAction } from './types';
+import type {
+  Interactable,
+  PlayerInput,
+  QuickTravelTarget,
+  ReunionAction,
+  SquadAction,
+} from './types';
 import { SoundManager } from './audio/SoundManager';
 import { LightingSystem } from './systems/LightingSystem';
 import { ParticleSystem } from './systems/ParticleSystem';
@@ -8,6 +14,8 @@ import { buildChemnitzWorld } from './world/ChemnitzWorld';
 import { createStreetLife } from './world/StreetLife';
 import { buildCampusHangout } from './world/CampusHangout';
 import { createCampusSquad } from './world/CampusSquad';
+import { buildTheaterplatz } from './world/Theaterplatz';
+import { createTheaterplatzFriends } from './world/TheaterplatzFriends';
 import { Player } from './entities/Player';
 import { CameraController } from './systems/CameraController';
 import { QuestSystem } from './systems/QuestSystem';
@@ -59,19 +67,30 @@ world.colliders.push(...hangout.colliders);
 const squad = createCampusSquad(hangout, sound, particles);
 scene.add(squad.group);
 
+const theaterplatz = buildTheaterplatz();
+scene.add(theaterplatz.group);
+world.colliders.push(...theaterplatz.colliders);
+
+const reunion = createTheaterplatzFriends(theaterplatz, sound, particles);
+scene.add(reunion.group);
+
+const getCombinedGroundHeight = (x: number, z: number): number =>
+  theaterplatz.getGroundHeight(x, z) ?? world.getGroundHeight(x, z);
+
 const player = new Player(scene, sound);
 const cameraController = new CameraController(camera, renderer.domElement);
 const quest = new QuestSystem();
 
-// Register all night-glow materials (world, street life, hangout, bike headlamp)
+// Register all night-glow materials (world, street life, hangout, theaterplatz, bike headlamp)
 lighting.addNightGlows(world.nightGlows);
 lighting.addNightGlows(streetLife.nightGlows);
 lighting.addNightGlows(hangout.nightGlows);
+lighting.addNightGlows(theaterplatz.nightGlows);
 lighting.addNightGlows(player.nightGlows);
 player.setNightMode(lighting.isNight());
 
 // Ensure player starts cleanly on ground height
-player.position.y = world.getGroundHeight(player.position.x, player.position.z);
+player.position.y = getCombinedGroundHeight(player.position.x, player.position.z);
 
 // Input tracking
 const keys = new Set<string>();
@@ -98,7 +117,18 @@ let mailIndex = 0;
 let aldiTipIndex = 0;
 let mensaMenuIndex = 0;
 let sittingInCircle = false;
+let photoMode = false;
 const benchStandPos = new THREE.Vector3();
+
+function isPlayerInTheaterplatz(): boolean {
+  return player.position.x <= -32 && player.position.z <= -290 && player.position.z >= -368;
+}
+
+function getActiveLocation(): QuickTravelTarget {
+  if (isPlayerInTheaterplatz()) return 'theaterplatz';
+  if (player.position.z <= -270) return 'campus-circle';
+  return 'home';
+}
 
 const HOME_MAIL_NOTES = [
   { title: 'WG Mailbox • Str. 4', msg: 'Reminder: TU Chemnitz lecture starts soon — grab a coffee!' },
@@ -170,7 +200,9 @@ function resetWorldForPlay(mode: 'RUSH' | 'FREEROAM'): void {
   world.resetCollectibles();
   streetLife.reset();
   squad.reset();
+  reunion.reset();
   sittingInCircle = false;
+  photoMode = false;
   cameraController.setMode('PLAY');
   cameraController.recenter(0);
 
@@ -244,6 +276,118 @@ function handleSquadAction(action: SquadAction): void {
   });
 }
 
+function quickTravel(target: QuickTravelTarget): void {
+  sound.unlock();
+  if (quest.getState() === 'TITLE' || quest.getState() === 'FINISHED') {
+    quest.startFreeRoam();
+  }
+  if (player.ridingTram) {
+    player.setRidingTram(false);
+  }
+  if (player.sitting) {
+    player.setSitting(false);
+    sittingInCircle = false;
+  }
+  photoMode = false;
+  cameraController.setMode('PLAY');
+
+  if (target === 'home') {
+    player.position.set(-9.5, getCombinedGroundHeight(-9.5, 4), 4);
+    player.yaw = 0;
+    player.group.rotation.y = 0;
+    player.velocity.set(0, 0, 0);
+    cameraController.setAngles(0.08, 0.28, 11.2);
+    hud.showToast('Home', 'Dr.-Salvador-Allende-Str. 4, Chemnitz', 2.4);
+  } else if (target === 'campus-circle') {
+    player.position.set(12.8, getCombinedGroundHeight(12.8, -332), -332);
+    player.yaw = -Math.PI / 2;
+    player.group.rotation.y = -Math.PI / 2;
+    player.velocity.set(0, 0, 0);
+    cameraController.setAngles(-1.57, 0.28, 10.6);
+    hud.showToast('TU Chemnitz Campus', 'Feuer & Chill circle with Foyez, Jami, Mehedi, Sunny & Masud!', 3.2);
+  } else {
+    player.position.set(-54.5, getCombinedGroundHeight(-54.5, -327), -327);
+    player.yaw = Math.PI / 2;
+    player.group.rotation.y = Math.PI / 2;
+    player.velocity.set(0, 0, 0);
+    cameraController.setAngles(0.32, 0.22, 13.8);
+    hud.showToast(
+      'Theaterplatz Chemnitz',
+      'Reunion with Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi & Mizan!',
+      4.0
+    );
+  }
+}
+
+function handleReunionAction(action: ReunionAction): void {
+  sound.unlock();
+  const state = quest.getState();
+  if (state !== 'RUSH' && state !== 'FREEROAM') return;
+
+  if (action === 'photo-mode') {
+    photoMode = !photoMode;
+    hud.showToast(photoMode ? 'Photo Mode' : 'Photo Mode Off', photoMode ? 'Drag to frame • Click Snap PNG!' : 'HUD restored', 1.8);
+    return;
+  }
+
+  if (action === 'cycle-formation') {
+    const next = reunion.cycleFormation((speaker, text) => {
+      hud.showToast(speaker, text, 3.6);
+    });
+    if (next === 'photo') {
+      if (player.sitting) {
+        player.setSitting(false);
+        sittingInCircle = false;
+      }
+      if (player.onBike) {
+        player.toggleBike();
+      }
+      const sp = theaterplatz.siamPhotoSpot;
+      player.position.copy(sp.pos);
+      player.yaw = sp.yaw;
+      player.group.rotation.y = sp.yaw;
+      player.velocity.set(0, 0, 0);
+      cameraController.setMode('PLAY');
+      cameraController.setAngles(
+        theaterplatz.photoCameraPos.yaw,
+        theaterplatz.photoCameraPos.pitch,
+        theaterplatz.photoCameraPos.dist
+      );
+    } else if (next === 'cafe') {
+      const sc = theaterplatz.siamCafeSpot;
+      player.position.copy(sc.pos);
+      player.yaw = sc.yaw;
+      player.group.rotation.y = sc.yaw;
+      player.velocity.set(0, 0, 0);
+      cameraController.setAngles(0, 0.24, 12.6);
+    }
+    return;
+  }
+
+  reunion.triggerAction(action, (speaker, text) => {
+    hud.showToast(speaker, text, 3.8);
+  });
+}
+
+function snapPngPhoto(): void {
+  sound.unlock();
+  sound.playCameraShutter();
+  hud.triggerCameraFlash();
+  renderer.render(scene, camera);
+  try {
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'chemnitz-theaterplatz-reunion.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    hud.showToast('Photo Saved!', 'Downloaded chemnitz-theaterplatz-reunion.png', 2.6);
+  } catch {
+    hud.showToast('Snapshot Ready!', 'Use browser screenshot to save the frame.', 2.4);
+  }
+}
+
 const hud = new HUD(hudEl, {
   onStartRush: () => resetWorldForPlay('RUSH'),
   onStartFreeRoam: () => resetWorldForPlay('FREEROAM'),
@@ -253,6 +397,10 @@ const hud = new HUD(hudEl, {
   onToggleGlasses: toggleGlassesAction,
   onToggleMute: toggleMuteAction,
   onSquadAction: handleSquadAction,
+  onQuickTravel: quickTravel,
+  onReunionAction: handleReunionAction,
+  onSnapPhoto: snapPngPhoto,
+  onTogglePhotoMode: () => handleReunionAction('photo-mode'),
 });
 
 // Keyboard events
@@ -299,12 +447,26 @@ function onKeyDown(e: KeyboardEvent): void {
     if (activeInteractable && activeInteractable.active) {
       activeInteractable.onInteract();
     }
+  } else if (code === 'KeyP' && (state === 'RUSH' || state === 'FREEROAM')) {
+    handleReunionAction('photo-mode');
   } else if (code === 'Digit1' && (state === 'RUSH' || state === 'FREEROAM')) {
-    handleSquadAction('joke');
+    if (isPlayerInTheaterplatz()) {
+      handleReunionAction('cycle-formation');
+    } else {
+      handleSquadAction('joke');
+    }
   } else if (code === 'Digit2' && (state === 'RUSH' || state === 'FREEROAM')) {
-    handleSquadAction('feuer');
+    if (isPlayerInTheaterplatz()) {
+      handleReunionAction('wave');
+    } else {
+      handleSquadAction('feuer');
+    }
   } else if (code === 'Digit3' && (state === 'RUSH' || state === 'FREEROAM')) {
-    handleSquadAction('cheers');
+    if (isPlayerInTheaterplatz()) {
+      handleReunionAction('banter');
+    } else {
+      handleSquadAction('cheers');
+    }
   } else if (code === 'Digit4' && (state === 'RUSH' || state === 'FREEROAM')) {
     handleSquadAction('beckon');
   }
@@ -562,6 +724,9 @@ function computeActiveInteractable(): Interactable | null {
     }
   }
 
+  // Theaterplatz Reunion friends chat (Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi, Mizan)
+  consider(reunion.getInteractable(player.position));
+
   // Campus soccer ball power-kick
   consider(streetLife.getBallInteractable(player.position, player.yaw));
 
@@ -641,13 +806,13 @@ function animate(now: number): void {
       input,
       cameraController.getYaw(),
       world.colliders,
-      world.getGroundHeight,
+      getCombinedGroundHeight,
       quest.getBoostMultiplier(),
       elapsed
     );
   }
 
-  // Update world animations, street life, hangout grove & campus squad
+  // Update world animations, street life, hangout grove, campus squad & Theaterplatz reunion
   world.update(dt, elapsed);
   streetLife.update(dt, elapsed, player.position, player.velocity, (npcName, text) => {
     if (quest.getState() !== 'TITLE') {
@@ -658,6 +823,13 @@ function animate(now: number): void {
   squad.update(dt, elapsed, player.position, sittingInCircle, (speaker, text) => {
     if (quest.getState() !== 'TITLE') {
       hud.showToast(speaker, text, 3.4);
+    }
+  });
+  const inTheaterplatz = isPlayerInTheaterplatz();
+  theaterplatz.update(dt, elapsed, lighting.isNight());
+  reunion.update(dt, elapsed, player.position, inTheaterplatz, (speaker, text) => {
+    if (quest.getState() !== 'TITLE' && !photoMode) {
+      hud.showToast(speaker, text, 3.6);
     }
   });
 
@@ -748,6 +920,10 @@ function animate(now: number): void {
     muted: sound.isMuted(),
     prompt: activeInteractable ? `[E] ${activeInteractable.label}` : null,
     inSquadCircle: sittingInCircle || distToHangout <= 7.2,
+    inTheaterplatz,
+    reunionFormation: reunion.getFormation(),
+    photoMode,
+    activeLocation: getActiveLocation(),
   });
 
   renderer.render(scene, camera);
@@ -771,6 +947,8 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   bib: { x: 12.5, z: -305, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 14.0 },
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
   squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
+  theaterplatz: { x: -55.0, z: -327, yaw: Math.PI / 2, cYaw: 0.35, cPitch: 0.22, cDist: 16.5 },
+  'reunion-photo': { x: -62.0, z: -347.2, yaw: Math.PI, cYaw: 0, cPitch: 0.11, cDist: 19.0 },
 };
 
 const qaApi = {
@@ -778,7 +956,7 @@ const qaApi = {
   teleport: (x: number, z: number, yaw = 0) => {
     if (player.ridingTram) player.setRidingTram(false);
     if (player.sitting) player.setSitting(false);
-    player.position.set(x, world.getGroundHeight(x, z), z);
+    player.position.set(x, getCombinedGroundHeight(x, z), z);
     player.yaw = yaw;
     player.group.rotation.y = yaw;
     player.velocity.set(0, 0, 0);
@@ -802,4 +980,15 @@ if (initialView && qaViews[initialView]) {
   qaApi.startFreeRoam();
   qaApi.teleport(v.x, v.z, v.yaw);
   qaApi.setCamera(v.cYaw, v.cPitch, v.cDist);
+  if (initialView === 'reunion-photo') {
+    reunion.setFormation('photo');
+    // Pre-warm friends onto the Opernhaus steps cleanly (dt <= 0.05 inside update)
+    for (let i = 0; i < 180; i++) {
+      reunion.update(0.05, i * 0.05, player.position, true, () => {});
+    }
+    const sp = theaterplatz.siamPhotoSpot;
+    player.position.copy(sp.pos);
+    player.yaw = sp.yaw;
+    player.group.rotation.y = sp.yaw;
+  }
 }

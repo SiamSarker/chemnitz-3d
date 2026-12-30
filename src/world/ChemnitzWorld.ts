@@ -328,17 +328,19 @@ function makeBackdropTerrainAndHills(): THREE.Group {
   };
 
   // Rolling stylized Erzgebirge foothills flanking |x| > 34
+  // Keep west corridor open for Theaterplatz square & connecting promenade (z in [-385, -285])
   for (let i = 0; i < 16; i++) {
     const z = 18 - i * 27;
     const hW = 14 + (i % 4) * 5;
     const hE = 12 + ((i + 2) % 4) * 5;
-    addHill(-66 - (i % 3) * 14, z, 28 + (i % 3) * 6, hW, 24, i);
+    const westX = z <= -280 && z >= -390 ? -136 - (i % 3) * 14 : -66 - (i % 3) * 14;
+    addHill(westX, z, 28 + (i % 3) * 6, hW, 24, i);
     addHill(66 + ((i + 1) % 3) * 14, z, 28 + ((i + 1) % 3) * 6, hE, 24, i + 1);
   }
 
   // Far backdrop hills beyond campus (z < -375) and behind home (z > +25)
   for (let i = -3; i <= 3; i++) {
-    addHill(i * 34, -408 - Math.abs(i) * 8, 30, 18 + ((i + 4) % 3) * 6, 22, i + 4);
+    addHill(i * 34, -422 - Math.abs(i) * 8, 30, 18 + ((i + 4) % 3) * 6, 22, i + 4);
     addHill(i * 34, 62 + Math.abs(i) * 6, 30, 14 + (Math.abs(i) % 3) * 4, 22, i + 2);
   }
 
@@ -351,11 +353,18 @@ function makeBackdropTerrainAndHills(): THREE.Group {
 
   const treeCoords: [number, number, number][] = [];
   for (let z = 20; z >= -370; z -= 18) {
-    treeCoords.push([-46 - (Math.abs(z) % 12), z, 0.9 + ((z + 400) % 5) * 0.14]);
+    // Keep west opening clear between campus and Theaterplatz (x in [-112, -25], z in [-382, -286])
+    if (!(z <= -286 && z >= -382)) {
+      treeCoords.push([-46 - (Math.abs(z) % 12), z, 0.9 + ((z + 400) % 5) * 0.14]);
+    } else {
+      treeCoords.push([-118 - (Math.abs(z) % 10), z, 1.05]);
+    }
     treeCoords.push([46 + (Math.abs(z + 7) % 12), z, 0.95 + ((z + 403) % 4) * 0.15]);
   }
   for (let x = -40; x <= 40; x += 12) {
-    treeCoords.push([x, -382 - (Math.abs(x) % 8), 1.15]);
+    if (!(x < -25)) {
+      treeCoords.push([x, -382 - (Math.abs(x) % 8), 1.15]);
+    }
     treeCoords.push([x, 42 + (Math.abs(x) % 8), 1.0]);
   }
 
@@ -387,7 +396,7 @@ function makeBackdropTerrainAndHills(): THREE.Group {
     [-42, -230],
     [42, -110],
     [42, -250],
-    [-34, -374],
+    [-114, -374],
     [34, -374],
     [-20, 38],
     [20, 38],

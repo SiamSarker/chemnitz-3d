@@ -1,0 +1,1655 @@
+import * as THREE from 'three';
+import type {
+  FriendAnchor,
+  Interactable,
+  ParticleAPI,
+  ReunionAPI,
+  ReunionFormation,
+  SoundAPI,
+  TheaterplatzData,
+} from '../types';
+import { createNameBadgeTexture } from '../utils/textures';
+
+type FriendActivity = 'teach' | 'tech' | 'music' | 'camera' | 'coffee' | 'chat' | 'couple';
+type FriendGender = 'male' | 'female';
+type FriendStyle =
+  | 'anas'
+  | 'sooha'
+  | 'jannatul'
+  | 'aurpy'
+  | 'rajeet'
+  | 'shakil'
+  | 'swapnil'
+  | 'jobayer'
+  | 'mahi'
+  | 'mizan';
+
+interface FriendProfile {
+  name: string;
+  gender: FriendGender;
+  style: FriendStyle;
+  defaultActivity: FriendActivity;
+  primaryHex: number;
+  secondaryHex: number;
+  accentHex: number;
+  skinHex: number;
+  hairHex: number;
+  pantsHex: number;
+  shoeHex: number;
+  isFuller?: boolean;
+  lines: string[];
+  chatLines: string[];
+}
+
+interface SkitEntry {
+  friendIndex: number;
+  text: string;
+  delay: number;
+  sparkle?: boolean;
+}
+
+interface FriendEntity {
+  index: number;
+  profile: FriendProfile;
+  group: THREE.Group;
+  charGroup: THREE.Group;
+  torsoPivot: THREE.Group;
+  headPivot: THREE.Group;
+  leftLegPivot: THREE.Group;
+  rightLegPivot: THREE.Group;
+  leftKneePivot: THREE.Group;
+  rightKneePivot: THREE.Group;
+  leftArmPivot: THREE.Group;
+  rightArmPivot: THREE.Group;
+  leftForearmPivot: THREE.Group;
+  rightForearmPivot: THREE.Group;
+  nameBadge: THREE.Sprite;
+  pos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+  targetYaw: number;
+  yaw: number;
+  activity: FriendActivity;
+  moving: boolean;
+  walkCycle: number;
+  idlePhase: number;
+  waveTimer: number;
+  talkTimer: number;
+  turnTimer: number;
+  turnTargetYaw: number;
+  lineCursor: number;
+  chatCursor: number;
+}
+
+const FOUNTAIN_X = -62;
+const FOUNTAIN_Z = -327;
+const FOUNTAIN_SAFE_RADIUS = 2.95;
+const FOUNTAIN_STEER_RADIUS = 3.55;
+const FOUNTAIN_DETOUR_RADIUS = 4.05;
+
+const WALK_SPEED = 5.2;
+const INTERACT_RADIUS = 3.6;
+const SKIT_SPACING = 2.4;
+const BADGE_Y = 2.28;
+const BADGE_SCALE_X = 1.9;
+const BADGE_SCALE_Y = 0.45;
+
+// Exact order matching Theaterplatz.ts friendSpots[0..9]:
+// [Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi, Mizan]
+const FRIEND_PROFILES: FriendProfile[] = [
+  {
+    name: 'Anas',
+    gender: 'male',
+    style: 'anas',
+    defaultActivity: 'teach',
+    primaryHex: 0x8a7e53, // warm camel-olive blazer
+    secondaryHex: 0x262b33, // dark charcoal shirt
+    accentHex: 0x5c5337,
+    skinHex: 0xc88d64,
+    hairHex: 0x17161c,
+    pantsHex: 0x272c36,
+    shoeHex: 0x3b2a1e,
+    lines: [
+      'Notice the symmetry of the Opernhaus portico — classic Neo-Baroque geometry, write that down for the viva!',
+      'Okay class, quick attendance check before we go for cha: everyone survived German stairs?',
+      'Exam-night crash courses built our character! Though Sooha says my vacation syllabus is cancelled.',
+      'Even on holiday in Chemnitz, a good professor always carries a backup clipboard. Just in case!',
+    ],
+    chatLines: [
+      'Siam bro! Ten out of ten tour guide vibes — consider yourself exempt from my surprise quiz!',
+      'Between us, teaching these legends in uni was way easier than herding them for a group photo!',
+    ],
+  },
+  {
+    name: 'Sooha',
+    gender: 'female',
+    style: 'sooha',
+    defaultActivity: 'couple',
+    primaryHex: 0xdcaeb3, // stylish soft rose coat
+    secondaryHex: 0xf5ece8, // cream inner coat & trim
+    accentHex: 0xd4a373, // warm gold pendant/scarf accent
+    skinHex: 0xd29c74,
+    hairHex: 0x1a1518,
+    pantsHex: 0x302f38,
+    shoeHex: 0x4b2e36,
+    lines: [
+      'Yes, I married the professor — and yes, I am officially confiscating his clipboard until Monday!',
+      'Anas just pointed at the fountain and started a lecture on fluid dynamics. Send emergency cha!',
+      'Honestly, standing here beside Anas with the whole uni crew feels like the sweetest plot twist.',
+      'From exam-night panic to Chemnitz Theaterplatz? We really glowed up, everyone!',
+    ],
+    chatLines: [
+      'Siam! Please tell Anas there are zero extra credits for admiring St.-Petri-Kirche architecture!',
+      'So happy we finally got everyone in one square instead of a chaotic WhatsApp group call!',
+    ],
+  },
+  {
+    name: 'Jannatul',
+    gender: 'female',
+    style: 'jannatul',
+    defaultActivity: 'coffee',
+    primaryHex: 0x155e75, // teal tailored blazer
+    secondaryHex: 0x1e3a5f, // navy undershirt/lapels
+    accentHex: 0xf5d0c5, // cozy blush-cream scarf
+    skinHex: 0xcf966f,
+    hairHex: 0x171418,
+    pantsHex: 0x1e293b,
+    shoeHex: 0x2c3e50,
+    lines: [
+      'I brought a smart notebook to plan the trip, and somehow 90% of the notes just say "cha break".',
+      'Look at this European square — peak aesthetic, zero PowerPoint deadlines, maximum adda energy!',
+      'Who else remembers surviving 8 AM lectures solely on canteen singara and last-minute notes?',
+      'Team Sooha forever! No surprise lectures allowed within 500 meters of this fountain.',
+    ],
+    chatLines: [
+      'Siam, this square is gorgeous! Did you already grab a coffee or are we raiding the café terrace?',
+      'Tell everyone to hold still when Jobayer counts to three — we need one clean postcard shot!',
+    ],
+  },
+  {
+    name: 'Aurpy',
+    gender: 'female',
+    style: 'aurpy',
+    defaultActivity: 'chat',
+    primaryHex: 0x7f1d45, // stylish burgundy/plum coat
+    secondaryHex: 0x4c1229,
+    accentHex: 0xd4a373, // tan/gold crossbody bag
+    skinHex: 0xcf956c,
+    hairHex: 0x19151a,
+    pantsHex: 0x262933,
+    shoeHex: 0x3b1b29,
+    lines: [
+      'My body clock is still on US time, so technically this afternoon cha is my midnight snack!',
+      'America has drive-thru everything, yet somehow nothing beats sitting outdoors for real uni adda.',
+      'Love this Chemnitz backdrop — fits my burgundy coat better than any airport terminal!',
+      'Wait, who brought the playlist? If someone drops a classic uni anthem I might actually tear up.',
+    ],
+    chatLines: [
+      'Siam! Six hours of jet lag vanished the second I saw everybody laughing in this square!',
+      'Cute city you picked, bro — way cozier than rushing between US grocery runs!',
+    ],
+  },
+  {
+    name: 'Rajeet',
+    gender: 'male',
+    style: 'rajeet',
+    defaultActivity: 'tech',
+    primaryHex: 0x1f2937, // dark tech hoodie
+    secondaryHex: 0x374151,
+    accentHex: 0x38bdf8, // cyan tech trim
+    skinHex: 0xc48860,
+    hairHex: 0x15151a,
+    pantsHex: 0x1f242e,
+    shoeHex: 0x2d3748,
+    isFuller: true,
+    lines: [
+      'Theaterplatz is running at a silky 60 FPS today — even the fountain particles are properly culled!',
+      'Running diagnostics on Chemnitz Wi-Fi... latency is decent, cha levels critically low.',
+      'Don’t mind the open laptop, bro — just pushing one tiny hotfix before our group photo!',
+      'Remember uni project night? Four laptops, one extension cord, zero sleep, pure legendary chaos.',
+    ],
+    chatLines: [
+      'Yo Siam! Need an app that tracks whose turn it is to buy cha? Give me twenty minutes!',
+      'Comfort fit hoodie, clean laptop thermals, full squad online — zero bugs detected today!',
+    ],
+  },
+  {
+    name: 'Shakil',
+    gender: 'male',
+    style: 'shakil',
+    defaultActivity: 'coffee',
+    primaryHex: 0x047857, // sporty emerald jacket
+    secondaryHex: 0x1f2937, // charcoal panels
+    accentHex: 0xf1f5f9, // crisp white cap emblem & sleeve
+    skinHex: 0xbf8259,
+    hairHex: 0x16161b,
+    pantsHex: 0x252b36,
+    shoeHex: 0x0f3d2e,
+    lines: [
+      'US iced coffee is basically flavored ice cubes — this warm European cup finally respects my soul!',
+      'Baseball cap stays on even in Neo-Baroque Europe. Gotta represent the America crew!',
+      'Back home it’s way too early to be awake, yet one whiff of good cha and I’m wide open!',
+      'Bro, Swapnil’s guitar + Theaterplatz sunset = instant movie soundtrack vibes.',
+    ],
+    chatLines: [
+      'Siam bro! Walked straight across oceans and time zones for this adda — totally worth it!',
+      'Hold on, I’m rating every café near this square on the official Cha-Satisfaction Index.',
+    ],
+  },
+  {
+    name: 'Swapnil',
+    gender: 'male',
+    style: 'swapnil',
+    defaultActivity: 'music',
+    primaryHex: 0xc28538, // trendy ochre/tan jacket
+    secondaryHex: 0x7c5320,
+    accentHex: 0xfef3c7,
+    skinHex: 0xc68a62,
+    hairHex: 0x191512,
+    pantsHex: 0x272d38,
+    shoeHex: 0x452f1c,
+    lines: [
+      'Take a request! Acoustic uni nostalgia chords, or the soundtrack for surviving 3 AM US jet lag?',
+      'Carried this guitar across half the globe — the airport security guy asked for a chorus too!',
+      'One strum by the Opernhaus and suddenly we’re all sitting on the campus steps again.',
+      'Mizan, stop tapping your foot off-beat or I’m handing you the tambourine duties!',
+    ],
+    chatLines: [
+      'Siam! Cue up the golden sky — this acoustic chorus hits way harder in Chemnitz!',
+      'Bro, after the group photo we owe everyone an unplugged Theaterplatz jam session!',
+    ],
+  },
+  {
+    name: 'Jobayer',
+    gender: 'male',
+    style: 'jobayer',
+    defaultActivity: 'camera',
+    primaryHex: 0x1e3a8a, // navy casual bomber jacket
+    secondaryHex: 0x172554,
+    accentHex: 0x94a3b8,
+    skinHex: 0xc2865d,
+    hairHex: 0x15151b,
+    pantsHex: 0x242a34,
+    shoeHex: 0x1e293b,
+    lines: [
+      'Nobody blink! The golden light hitting Opernhaus Chemnitz right now is pure cinema.',
+      'In America I take photos of skyscrapers; here I’m capturing the best ten people I know.',
+      'Tip for the group shot: squeeze in slightly, chins up, and pretend exam week never existed!',
+      'Check the angle — St.-Petri spire on the left, fountain sparkle in front, full squad in frame!',
+    ],
+    chatLines: [
+      'Siam! Hit Photo Mode whenever you’re ready — I already dialed in the Opernhaus framing!',
+      'Bro, this postcard shot is going straight into the legendary reunion hall of fame!',
+    ],
+  },
+  {
+    name: 'Mahi',
+    gender: 'female',
+    style: 'mahi',
+    defaultActivity: 'chat',
+    primaryHex: 0xd98aa0, // warm pastel lavender-coral sweater-coat
+    secondaryHex: 0xe8a598, // soft coral knit accent
+    accentHex: 0xfef2f2,
+    skinHex: 0xd19870,
+    hairHex: 0x191518,
+    pantsHex: 0x312e3d,
+    shoeHex: 0x5c374c,
+    lines: [
+      'Can we pause time right here? Every single one of us laughing in the same square feels surreal!',
+      'Who else misses racing to the uni canteen between labs just to claim the corner table?',
+      'Love how the pastel walls here match my sweater-coat — Chemnitz understood the assignment!',
+      'Rajeet, put down the laptop for five minutes before Mizan unplugs your imaginary Ethernet!',
+    ],
+    chatLines: [
+      'Siam! Thank you for bringing us all together in 3D Chemnitz — my heart is SO full!',
+      'Promise me we’re doing a group wave in front of the Opernhaus steps before sunset!',
+    ],
+  },
+  {
+    name: 'Mizan',
+    gender: 'male',
+    style: 'mizan',
+    defaultActivity: 'chat',
+    primaryHex: 0x1f4d3a, // relaxed dark forest jacket
+    secondaryHex: 0x2c353d, // charcoal collar & trim
+    accentHex: 0xa7f3d0,
+    skinHex: 0xc1835a,
+    hairHex: 0x16161b,
+    pantsHex: 0x232832,
+    shoeHex: 0x1e3026,
+    lines: [
+      'We used to debate life over half a cup of canteen cha — now look at us debating European cafés!',
+      'Bro, Swapnil’s guitar + Anas’s dad-jokes + Rajeet’s laptop = peak university reunion starter pack.',
+      'I swear my energy bar jumped straight to 100% the moment everyone showed up at Theaterplatz!',
+      'If anyone calls this a short meet-up, I’m confiscating every return ticket in the square!',
+    ],
+    chatLines: [
+      'Siam bro! Best reunion vibe ever — no rush, full adda, zero roll call!',
+      'Tell Jobayer to snap three extra frames because I always blink on the first one!',
+    ],
+  },
+];
+
+// 4 hilarious, warm, respectful timed comedy skits (2.4s spacing)
+const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
+  // Skit 1: Anas lecturing on vacation + Sooha playfully shutting it down + Jannatul backing Sooha!
+  [
+    {
+      friendIndex: 0,
+      text: 'Okay everyone, quick pop quiz: spot the Neo-Baroque cornice on the Opernhaus — worth five bonus marks!',
+    },
+    {
+      friendIndex: 1,
+      text: 'Husband dear, we are on VACATION! Zero quizzes, zero clipboards — unless you’re grading who gets extra cha!',
+    },
+    {
+      friendIndex: 2,
+      text: 'Motion seconded! Sooha has spoken — syllabus officially postponed until next semester!',
+    },
+  ],
+  // Skit 2: Rajeet flexing Theaterplatz FPS, Wi-Fi & laptop specs + Mizan teasing him to fix the cha machine!
+  [
+    {
+      friendIndex: 4,
+      text: 'Check this out: Theaterplatz is rendering silky 60 FPS, zero packet loss, and my silver laptop is barely warming up!',
+    },
+    {
+      friendIndex: 9,
+      text: 'Genius specs, bro! Now can you deploy a quick patch to make that café cha machine run 10x faster?',
+    },
+    {
+      friendIndex: 4,
+      text: 'Whoa, let’s not get crazy — hardware cha bugs require a full sprint and at least two singaras.',
+    },
+  ],
+  // Skit 3: America crew (Aurpy, Shakil, Swapnil, Jobayer) joking about 3 AM jet lag & US coffee vs proper uni adda!
+  [
+    {
+      friendIndex: 3,
+      text: 'US crew roll call! Is anybody else’s brain screaming that it’s 3 AM while drinking afternoon European cha?',
+    },
+    {
+      friendIndex: 5,
+      text: '100%! Back in America I’m staring at iced coffee at dawn — here I finally found warm tea with real uni adda!',
+    },
+    {
+      friendIndex: 6,
+      text: 'Jet lag? Nah, Swapnil’s guitar chords cure time zones. Jobayer, snap the evidence before we yawn!',
+    },
+  ],
+  // Skit 4: Mahi & Mizan nostalgic bachelor's uni canteen throwback + everyone thrilled to be together in Chemnitz!
+  [
+    {
+      friendIndex: 8,
+      text: 'Remember squeezing twelve chairs around one tiny uni canteen table sharing notes the night before finals?',
+    },
+    {
+      friendIndex: 9,
+      text: 'How could I forget! Half exam panic, half non-stop laughter — and somehow we all actually graduated!',
+    },
+    {
+      friendIndex: 7,
+      text: 'From that crammed canteen table to Chemnitz Theaterplatz together — best glow-up photo of our lives!',
+    },
+  ],
+];
+
+const FORMATION_TOASTS: Record<ReunionFormation, { name: string; text: string }> = {
+  roam: {
+    name: 'Anas',
+    text: 'Free roaming time! Enjoy Theaterplatz — no surprise quiz today, promise!',
+  },
+  cafe: {
+    name: 'Jannatul',
+    text: 'Café terrace circle! Cha, adda, and who’s brave enough to grab the Euro bill?',
+  },
+  photo: {
+    name: 'Jobayer',
+    text: 'Everybody on the Opernhaus steps! Smile for the Chemnitz postcard!',
+  },
+};
+
+const GROUP_CHEER_TOASTS: Array<{ name: string; text: string }> = [
+  {
+    name: 'All 10 Friends',
+    text: 'TO OUR UNI CREW!! From canteen adda to Chemnitz Theaterplatz — cheers forever!',
+  },
+  {
+    name: 'All 10 Friends',
+    text: 'WOOOO!! Hands up for Siam, Chemnitz golden hour, and the best reunion ever!',
+  },
+  {
+    name: 'All 10 Friends',
+    text: 'HIP HIP HOORAY!! Ten friends, three time zones, one unforgettable square!',
+  },
+];
+
+function wrapAngle(angle: number): number {
+  let a = angle;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function lerpAngle(current: number, target: number, alpha: number): number {
+  return current + wrapAngle(target - current) * alpha;
+}
+
+function makeMat(
+  color: number,
+  opts: Partial<THREE.MeshStandardMaterialParameters> = {}
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.82,
+    metalness: 0.04,
+    flatShading: true,
+    ...opts,
+  });
+}
+
+function addMesh(
+  parent: THREE.Object3D,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  x = 0,
+  y = 0,
+  z = 0,
+  castShadow = true,
+  receiveShadow = false
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  parent.add(mesh);
+  return mesh;
+}
+
+function distSqToSegment2D(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): number {
+  const abx = bx - ax;
+  const abz = bz - az;
+  const lenSq = abx * abx + abz * abz;
+  if (lenSq < 1e-6) {
+    const dx = px - ax;
+    const dz = pz - az;
+    return dx * dx + dz * dz;
+  }
+  const t = THREE.MathUtils.clamp(((px - ax) * abx + (pz - az) * abz) / lenSq, 0, 1);
+  const cx = ax + abx * t;
+  const cz = az + abz * t;
+  const dx = px - cx;
+  const dz = pz - cz;
+  return dx * dx + dz * dz;
+}
+
+function buildMiniClipboard(): THREE.Group {
+  const g = new THREE.Group();
+  const boardMat = makeMat(0x5c4033, { roughness: 0.78 });
+  const paperMat = makeMat(0xf8fafc, { roughness: 0.9 });
+  const inkMat = makeMat(0x334155, { roughness: 0.85 });
+  const headerMat = makeMat(0x0f766e, { roughness: 0.7 });
+  const clipMat = makeMat(0xcbd5e1, { roughness: 0.3, metalness: 0.75 });
+
+  addMesh(g, new THREE.BoxGeometry(0.2, 0.27, 0.02), boardMat, 0, 0, 0);
+  addMesh(g, new THREE.BoxGeometry(0.17, 0.23, 0.008), paperMat, 0, -0.008, -0.014, false);
+  addMesh(g, new THREE.BoxGeometry(0.13, 0.028, 0.006), headerMat, 0, 0.075, -0.019, false);
+  addMesh(g, new THREE.BoxGeometry(0.12, 0.012, 0.006), inkMat, 0, 0.025, -0.019, false);
+  addMesh(g, new THREE.BoxGeometry(0.1, 0.012, 0.006), inkMat, -0.01, -0.015, -0.019, false);
+  addMesh(g, new THREE.BoxGeometry(0.115, 0.012, 0.006), inkMat, 0, -0.055, -0.019, false);
+  addMesh(g, new THREE.BoxGeometry(0.08, 0.032, 0.02), clipMat, 0, 0.125, -0.012, false);
+  return g;
+}
+
+function buildSmartNotebook(): THREE.Group {
+  const g = new THREE.Group();
+  const coverMat = makeMat(0x0f766e, { roughness: 0.72 });
+  const pageMat = makeMat(0xfefce8, { roughness: 0.92 });
+  const ribbonMat = makeMat(0xdc2626, { roughness: 0.8 });
+
+  addMesh(g, new THREE.BoxGeometry(0.17, 0.22, 0.032), coverMat, 0, 0, 0);
+  addMesh(g, new THREE.BoxGeometry(0.156, 0.205, 0.024), pageMat, 0.008, 0, 0, false);
+  addMesh(g, new THREE.BoxGeometry(0.018, 0.06, 0.01), ribbonMat, 0.02, -0.125, -0.012, false);
+  return g;
+}
+
+function buildChaCup(): THREE.Group {
+  const g = new THREE.Group();
+  const cupMat = makeMat(0xf8fafc, { roughness: 0.72 });
+  const sleeveMat = makeMat(0xb45309, { roughness: 0.88 });
+  const lidMat = makeMat(0x27272a, { roughness: 0.55 });
+
+  addMesh(g, new THREE.CylinderGeometry(0.048, 0.036, 0.13, 8), cupMat, 0, 0, 0);
+  addMesh(g, new THREE.CylinderGeometry(0.046, 0.04, 0.052, 8), sleeveMat, 0, -0.005, 0, false);
+  addMesh(g, new THREE.CylinderGeometry(0.052, 0.05, 0.02, 8), lidMat, 0, 0.072, 0, false);
+  return g;
+}
+
+function buildGlowingLaptop(): THREE.Group {
+  const g = new THREE.Group();
+  const alumMat = makeMat(0xcbd5e1, { roughness: 0.28, metalness: 0.72 });
+  const keyMat = makeMat(0x1e293b, { roughness: 0.75 });
+  const screenMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 1.35,
+    roughness: 0.2,
+    metalness: 0.1,
+    flatShading: true,
+  });
+  const codeLineMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+
+  // Base chassis
+  addMesh(g, new THREE.BoxGeometry(0.32, 0.022, 0.22), alumMat, 0, 0, 0);
+  addMesh(g, new THREE.BoxGeometry(0.28, 0.01, 0.13), keyMat, 0, 0.014, 0.015, false);
+  addMesh(g, new THREE.BoxGeometry(0.09, 0.008, 0.055), keyMat, 0, 0.014, -0.075, false);
+
+  // Open angled lid facing Rajeet (+Z) and slightly up so viewer sees the glow too
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.012, -0.105);
+  lidPivot.rotation.x = -0.35;
+  g.add(lidPivot);
+  addMesh(lidPivot, new THREE.BoxGeometry(0.32, 0.21, 0.018), alumMat, 0, 0.105, 0);
+  addMesh(lidPivot, new THREE.BoxGeometry(0.285, 0.175, 0.008), screenMat, 0, 0.105, 0.011, false);
+  // Subtle code-bar glow accents
+  addMesh(lidPivot, new THREE.BoxGeometry(0.14, 0.012, 0.005), codeLineMat, -0.05, 0.15, 0.016, false);
+  addMesh(lidPivot, new THREE.BoxGeometry(0.2, 0.012, 0.005), codeLineMat, -0.02, 0.12, 0.016, false);
+  addMesh(lidPivot, new THREE.BoxGeometry(0.11, 0.012, 0.005), codeLineMat, -0.065, 0.09, 0.016, false);
+  // Tiny subtle glowing logo dot on back lid (-Z)
+  addMesh(lidPivot, new THREE.CylinderGeometry(0.022, 0.022, 0.008, 8), codeLineMat, 0, 0.11, -0.011, false).rotation.x =
+    Math.PI / 2;
+
+  return g;
+}
+
+function buildAcousticGuitar(): THREE.Group {
+  const g = new THREE.Group();
+  const topWoodMat = makeMat(0xd99443, { roughness: 0.56 });
+  const sideWoodMat = makeMat(0x7c441e, { roughness: 0.72 });
+  const neckMat = makeMat(0x4a2c16, { roughness: 0.78 });
+  const darkMat = makeMat(0x1f1712, { roughness: 0.85 });
+  const ivoryMat = makeMat(0xfef3c7, { roughness: 0.65 });
+  const strapMat = makeMat(0x27272a, { roughness: 0.86 });
+
+  // Lower bout
+  const lower = addMesh(g, new THREE.CylinderGeometry(0.175, 0.175, 0.085, 10), sideWoodMat, 0, -0.1, 0);
+  lower.rotation.x = Math.PI / 2;
+  const lowerTop = addMesh(g, new THREE.CylinderGeometry(0.165, 0.165, 0.016, 10), topWoodMat, 0, -0.1, -0.038, false);
+  lowerTop.rotation.x = Math.PI / 2;
+
+  // Upper bout
+  const upper = addMesh(g, new THREE.CylinderGeometry(0.13, 0.13, 0.085, 10), sideWoodMat, 0, 0.11, 0);
+  upper.rotation.x = Math.PI / 2;
+  const upperTop = addMesh(g, new THREE.CylinderGeometry(0.122, 0.122, 0.016, 10), topWoodMat, 0, 0.11, -0.038, false);
+  upperTop.rotation.x = Math.PI / 2;
+
+  // Sound hole & bridge
+  const hole = addMesh(g, new THREE.CylinderGeometry(0.056, 0.056, 0.014, 10), darkMat, 0, 0.04, -0.046, false);
+  hole.rotation.x = Math.PI / 2;
+  addMesh(g, new THREE.BoxGeometry(0.11, 0.025, 0.018), darkMat, 0, -0.13, -0.048, false);
+  addMesh(g, new THREE.BoxGeometry(0.082, 0.008, 0.01), ivoryMat, 0, -0.13, -0.056, false);
+
+  // Neck & headstock extending upward
+  addMesh(g, new THREE.BoxGeometry(0.056, 0.42, 0.032), neckMat, 0, 0.36, -0.018);
+  addMesh(g, new THREE.BoxGeometry(0.075, 0.11, 0.028), sideWoodMat, 0, 0.61, -0.016);
+  // Tuning pegs
+  for (const side of [-1, 1]) {
+    addMesh(g, new THREE.BoxGeometry(0.022, 0.016, 0.016), ivoryMat, side * 0.046, 0.59, -0.016, false);
+    addMesh(g, new THREE.BoxGeometry(0.022, 0.016, 0.016), ivoryMat, side * 0.046, 0.635, -0.016, false);
+  }
+  // Subtle string band
+  addMesh(g, new THREE.BoxGeometry(0.036, 0.52, 0.006), ivoryMat, 0, 0.15, -0.052, false);
+  // Strap edge hint
+  addMesh(g, new THREE.BoxGeometry(0.035, 0.28, 0.016), strapMat, 0.09, 0.26, 0.05, false).rotation.z = -0.35;
+
+  return g;
+}
+
+function buildCompactCamera(): THREE.Group {
+  const g = new THREE.Group();
+  const bodyMat = makeMat(0x1f2937, { roughness: 0.45, metalness: 0.35 });
+  const silverMat = makeMat(0xdbe2ea, { roughness: 0.25, metalness: 0.8 });
+  const glassMat = makeMat(0x0f172a, { roughness: 0.1, metalness: 0.85 });
+  const redMat = makeMat(0xef4444, { roughness: 0.45 });
+
+  // Camera body facing local -Z
+  addMesh(g, new THREE.BoxGeometry(0.17, 0.105, 0.075), bodyMat, 0, 0, 0);
+  addMesh(g, new THREE.BoxGeometry(0.168, 0.022, 0.072), silverMat, 0, 0.048, 0, false);
+  // Viewfinder bump
+  addMesh(g, new THREE.BoxGeometry(0.06, 0.032, 0.06), bodyMat, 0, 0.068, 0, false);
+  // Lens barrel pointing -Z
+  const barrel = addMesh(g, new THREE.CylinderGeometry(0.038, 0.042, 0.068, 10), silverMat, 0, -0.004, -0.056);
+  barrel.rotation.x = Math.PI / 2;
+  const lens = addMesh(g, new THREE.CylinderGeometry(0.028, 0.028, 0.014, 10), glassMat, 0, -0.004, -0.09, false);
+  lens.rotation.x = Math.PI / 2;
+  // Red shutter button
+  addMesh(g, new THREE.CylinderGeometry(0.012, 0.012, 0.016, 6), redMat, -0.052, 0.064, -0.01, false);
+  return g;
+}
+
+function buildFriendEntity(
+  profile: FriendProfile,
+  index: number,
+  anchor: FriendAnchor
+): FriendEntity {
+  const group = new THREE.Group();
+  group.name = `TheaterplatzFriend_${profile.name}`;
+  group.position.copy(anchor.pos);
+  group.rotation.y = anchor.yaw;
+
+  const charGroup = new THREE.Group();
+  group.add(charGroup);
+
+  const primaryMat = makeMat(profile.primaryHex, { roughness: 0.78 });
+  const secondaryMat = makeMat(profile.secondaryHex, { roughness: 0.78 });
+  const accentMat = makeMat(profile.accentHex, { roughness: 0.72 });
+  const pantsMat = makeMat(profile.pantsHex, { roughness: 0.88 });
+  const shoeMat = makeMat(profile.shoeHex, { roughness: 0.78 });
+  const soleMat = makeMat(0xf1f5f9, { roughness: 0.68 });
+  const skinMat = makeMat(profile.skinHex, { roughness: 0.72 });
+  const hairMat = makeMat(profile.hairHex, { roughness: 0.84 });
+  const eyeDarkMat = makeMat(0x14171d, { roughness: 0.2, metalness: 0.1 });
+  const eyeSparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const smileMat = makeMat(profile.gender === 'female' ? 0xa34b5b : 0x7c4333, { roughness: 0.78 });
+  const blushMat = makeMat(0xe5989b, { roughness: 0.85, transparent: true, opacity: 0.35 });
+  const metalMat = makeMat(0xcbd5e1, { roughness: 0.3, metalness: 0.72 });
+
+  const isFemale = profile.gender === 'female';
+  const isFuller = profile.isFuller === true;
+  const shoulderOffset = isFuller ? 0.365 : isFemale ? 0.292 : 0.315;
+  const thighScaleX = isFuller ? 1.18 : isFemale ? 0.94 : 1.0;
+  const thighScaleZ = isFuller ? 1.16 : isFemale ? 0.95 : 1.0;
+
+  // --- Legs (front faces local -Z) ---
+  const buildLeg = (side: number) => {
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(side * (isFuller ? 0.145 : isFemale ? 0.12 : 0.13), 0.8, 0);
+
+    const thigh = addMesh(hipPivot, new THREE.BoxGeometry(0.175, 0.4, 0.185), pantsMat, 0, -0.19, 0);
+    thigh.scale.set(thighScaleX, 1.0, thighScaleZ);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.set(0, -0.38, 0);
+    hipPivot.add(kneePivot);
+
+    const shin = addMesh(kneePivot, new THREE.BoxGeometry(0.15, 0.34, 0.16), pantsMat, 0, -0.16, 0);
+    if (isFuller) shin.scale.set(1.09, 1.0, 1.08);
+    else if (isFemale) shin.scale.set(0.92, 1.0, 0.92);
+
+    const shoeGroup = new THREE.Group();
+    shoeGroup.position.set(0, -0.36, -0.04);
+    kneePivot.add(shoeGroup);
+    addMesh(shoeGroup, new THREE.BoxGeometry(0.165, 0.052, 0.3), soleMat, 0, -0.032, 0);
+    addMesh(shoeGroup, new THREE.BoxGeometry(0.15, 0.082, 0.25), shoeMat, 0, 0.032, 0.01);
+    addMesh(shoeGroup, new THREE.BoxGeometry(0.145, 0.042, 0.075), soleMat, 0, 0.016, -0.105);
+
+    charGroup.add(hipPivot);
+    return { hipPivot, kneePivot };
+  };
+
+  const leftLeg = buildLeg(-1);
+  const rightLeg = buildLeg(1);
+
+  // Pelvis
+  addMesh(
+    charGroup,
+    new THREE.BoxGeometry(isFuller ? 0.52 : 0.44, 0.12, isFuller ? 0.31 : 0.26),
+    isFemale && (profile.style === 'sooha' || profile.style === 'aurpy') ? primaryMat : pantsMat,
+    0,
+    0.81,
+    0
+  );
+  if (isFemale && (profile.style === 'sooha' || profile.style === 'aurpy' || profile.style === 'mahi')) {
+    // Stylish flared long coat hem below waist
+    addMesh(charGroup, new THREE.BoxGeometry(0.49, 0.24, 0.3), primaryMat, 0, 0.72, 0.01);
+  }
+
+  // --- Torso Pivot ---
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.set(0, 0.86, 0);
+  charGroup.add(torsoPivot);
+
+  // Inner torso visual group (scaled cleanly for Rajeet without distorting arms/head)
+  const torsoMeshGroup = new THREE.Group();
+  if (isFuller) {
+    torsoMeshGroup.scale.set(1.24, 1.0, 1.22);
+  } else if (isFemale) {
+    torsoMeshGroup.scale.set(0.94, 1.0, 0.94);
+  }
+  torsoPivot.add(torsoMeshGroup);
+
+  addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.49, 0.56, 0.3), primaryMat, 0, 0.28, 0);
+
+  // Outfit details per unique friend
+  switch (profile.style) {
+    case 'anas': {
+      // Camel-olive professor blazer over dark shirt + subtle lapels
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.16, 0.53, 0.025), secondaryMat, 0, 0.28, -0.145);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.08, 0.34, 0.022), accentMat, -0.1, 0.36, -0.152).rotation.z = 0.16;
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.08, 0.34, 0.022), accentMat, 0.1, 0.36, -0.152).rotation.z = -0.16;
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.09, 0.032, 0.018), soleMat, 0.14, 0.41, -0.158);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.15, 0.175, 0.07, 8), secondaryMat, 0, 0.59, 0);
+      break;
+    }
+    case 'sooha': {
+      // Stylish cream & soft-rose long coat + warm gold pendant scarf accent
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.17, 0.54, 0.028), secondaryMat, 0, 0.27, -0.146);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.51, 0.06, 0.32), secondaryMat, 0, 0.03, 0);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.16, 0.185, 0.085, 8), secondaryMat, 0, 0.585, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.515, 0.045, 0.315), accentMat, 0, 0.15, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.075, 0.055, 0.026), accentMat, 0, 0.15, -0.165);
+      break;
+    }
+    case 'jannatul': {
+      // Chic teal/navy tailored blazer + cozy blush scarf
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.16, 0.52, 0.024), secondaryMat, 0, 0.28, -0.146);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.075, 0.3, 0.022), secondaryMat, -0.1, 0.37, -0.154).rotation.z = 0.16;
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.075, 0.3, 0.022), secondaryMat, 0.1, 0.37, -0.154).rotation.z = -0.16;
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.185, 0.195, 0.105, 8), accentMat, 0, 0.59, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.088, 0.25, 0.032), accentMat, -0.07, 0.43, -0.17).rotation.z = 0.1;
+      break;
+    }
+    case 'aurpy': {
+      // Burgundy/plum coat + diagonal crossbody bag strap & cute tan pouch
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.06, 0.315), secondaryMat, 0, 0.04, 0);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.155, 0.175, 0.075, 8), secondaryMat, 0, 0.585, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.026, 0.52, 0.026), secondaryMat, 0, 0.28, -0.156);
+      // Crossbody strap from left shoulder to right hip
+      const strap = addMesh(torsoPivot, new THREE.BoxGeometry(0.038, 0.68, 0.024), accentMat, 0.01, 0.32, -0.155);
+      strap.rotation.z = 0.52;
+      const backStrap = addMesh(torsoPivot, new THREE.BoxGeometry(0.038, 0.68, 0.024), accentMat, 0.01, 0.32, 0.155);
+      backStrap.rotation.z = 0.52;
+      // Little bag pouch on right hip
+      addMesh(torsoPivot, new THREE.BoxGeometry(0.17, 0.145, 0.085), accentMat, 0.24, 0.03, -0.04);
+      addMesh(torsoPivot, new THREE.BoxGeometry(0.045, 0.028, 0.018), metalMat, 0.24, 0.055, -0.088, false);
+      break;
+    }
+    case 'rajeet': {
+      // Tech hoodie with pocket, cyan drawstrings & folded hood
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.5, 0.06, 0.31), secondaryMat, 0, 0.03, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.28, 0.13, 0.035), secondaryMat, 0, 0.15, -0.158);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.02, 0.16, 0.018), accentMat, -0.065, 0.48, -0.156);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.02, 0.16, 0.018), accentMat, 0.065, 0.48, -0.156);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.32, 0.14, 0.16), primaryMat, 0, 0.55, 0.15);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.15, 0.175, 0.075, 8), accentMat, 0, 0.59, 0);
+      break;
+    }
+    case 'shakil': {
+      // Sporty emerald/charcoal jacket with athletic chest band
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.12, 0.315), secondaryMat, 0, 0.49, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.065, 0.315), secondaryMat, 0, 0.035, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.032, 0.54, 0.022), accentMat, 0, 0.28, -0.156);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.155, 0.172, 0.07, 8), secondaryMat, 0, 0.585, 0);
+      break;
+    }
+    case 'swapnil': {
+      // Trendy ochre/tan jacket over dark tee
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.16, 0.54, 0.024), makeMat(0x27272a), 0, 0.28, -0.146);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.06, 0.312), secondaryMat, 0, 0.035, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.1, 0.034, 0.022), secondaryMat, -0.14, 0.22, -0.158);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.1, 0.034, 0.022), secondaryMat, 0.14, 0.22, -0.158);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.155, 0.175, 0.075, 8), secondaryMat, 0, 0.585, 0);
+      break;
+    }
+    case 'jobayer': {
+      // Navy casual bomber jacket with zipper & silver collar trim
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.065, 0.315), secondaryMat, 0, 0.035, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.034, 0.55, 0.022), accentMat, 0, 0.28, -0.156);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.11, 0.032, 0.022), secondaryMat, -0.14, 0.2, -0.158);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.11, 0.032, 0.022), secondaryMat, 0.14, 0.2, -0.158);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.155, 0.175, 0.07, 8), secondaryMat, 0, 0.585, 0);
+      break;
+    }
+    case 'mahi': {
+      // Warm pastel coral/lavender sweater-coat with cozy knit bands
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.06, 0.312), secondaryMat, 0, 0.035, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.07, 0.314), secondaryMat, 0, 0.32, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.045, 0.314), accentMat, 0, 0.42, 0);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.16, 0.18, 0.08, 8), accentMat, 0, 0.585, 0);
+      break;
+    }
+    case 'mizan': {
+      // Relaxed dark forest/charcoal jacket with cozy zipper trim
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.06, 0.315), secondaryMat, 0, 0.035, 0);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.032, 0.55, 0.022), secondaryMat, 0, 0.28, -0.156);
+      addMesh(torsoMeshGroup, new THREE.BoxGeometry(0.505, 0.075, 0.312), secondaryMat, 0, 0.48, 0);
+      addMesh(torsoMeshGroup, new THREE.CylinderGeometry(0.155, 0.175, 0.072, 8), secondaryMat, 0, 0.585, 0);
+      break;
+    }
+  }
+
+  // --- Arms ---
+  const buildArm = (side: number) => {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(side * shoulderOffset, 0.5, 0);
+
+    addMesh(armPivot, new THREE.IcosahedronGeometry(isFemale ? 0.082 : 0.09, 0), primaryMat, 0, -0.02, 0);
+    addMesh(armPivot, new THREE.BoxGeometry(isFemale ? 0.12 : 0.135, 0.27, isFemale ? 0.125 : 0.14), primaryMat, 0, -0.14, 0);
+
+    const forearmPivot = new THREE.Group();
+    forearmPivot.position.set(0, -0.25, 0);
+    armPivot.add(forearmPivot);
+
+    addMesh(forearmPivot, new THREE.BoxGeometry(isFemale ? 0.11 : 0.122, 0.21, isFemale ? 0.114 : 0.126), primaryMat, 0, -0.1, 0);
+    addMesh(forearmPivot, new THREE.BoxGeometry(isFemale ? 0.116 : 0.13, 0.048, isFemale ? 0.12 : 0.134), secondaryMat, 0, -0.205, 0);
+    addMesh(forearmPivot, new THREE.BoxGeometry(0.088, 0.088, 0.088), skinMat, 0, -0.265, -0.01);
+
+    torsoPivot.add(armPivot);
+    return { armPivot, forearmPivot };
+  };
+
+  const leftArm = buildArm(-1);
+  const rightArm = buildArm(1);
+
+  // --- Signature Props ---
+  if (profile.style === 'anas') {
+    const board = buildMiniClipboard();
+    board.position.set(0.02, -0.28, -0.09);
+    board.rotation.set(-0.35, 0.25, 0.15);
+    leftArm.forearmPivot.add(board);
+  } else if (profile.style === 'jannatul') {
+    const notebook = buildSmartNotebook();
+    notebook.position.set(0.03, -0.27, -0.08);
+    notebook.rotation.set(-0.35, 0.2, 0.12);
+    leftArm.forearmPivot.add(notebook);
+
+    const cup = buildChaCup();
+    cup.position.set(0, -0.27, -0.075);
+    cup.rotation.set(-0.2, 0, 0);
+    rightArm.forearmPivot.add(cup);
+  } else if (profile.style === 'rajeet') {
+    const laptop = buildGlowingLaptop();
+    laptop.position.set(0, 0.25, -0.34);
+    torsoPivot.add(laptop);
+  } else if (profile.style === 'shakil') {
+    const cup = buildChaCup();
+    cup.position.set(0, -0.27, -0.075);
+    cup.rotation.set(-0.18, 0, 0);
+    rightArm.forearmPivot.add(cup);
+  } else if (profile.style === 'swapnil') {
+    const guitar = buildAcousticGuitar();
+    guitar.position.set(0.04, 0.24, -0.23);
+    guitar.rotation.set(0.08, -0.08, 0.78);
+    torsoPivot.add(guitar);
+  } else if (profile.style === 'jobayer') {
+    const camera = buildCompactCamera();
+    camera.position.set(-0.01, -0.27, -0.085);
+    camera.rotation.set(-0.2, 0, 0);
+    rightArm.forearmPivot.add(camera);
+  }
+
+  // --- Head & Facial Features (facing local -Z) ---
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.65, 0);
+  torsoPivot.add(headPivot);
+
+  addMesh(headPivot, new THREE.CylinderGeometry(0.072, 0.085, 0.09, 7), skinMat, 0, 0.02, 0);
+  addMesh(headPivot, new THREE.BoxGeometry(0.31, 0.33, 0.3), skinMat, 0, 0.215, 0);
+  addMesh(headPivot, new THREE.BoxGeometry(0.044, 0.078, 0.062), skinMat, -0.17, 0.21, 0.01);
+  addMesh(headPivot, new THREE.BoxGeometry(0.044, 0.078, 0.062), skinMat, 0.17, 0.21, 0.01);
+
+  for (const side of [-1, 1]) {
+    addMesh(headPivot, new THREE.BoxGeometry(0.05, 0.05, 0.02), eyeDarkMat, side * 0.072, 0.22, -0.152, false);
+    addMesh(headPivot, new THREE.BoxGeometry(0.015, 0.015, 0.01), eyeSparkMat, side * 0.062, 0.233, -0.163, false);
+    addMesh(headPivot, new THREE.BoxGeometry(0.07, 0.018, 0.02), hairMat, side * 0.072, 0.272, -0.152, false);
+    if (isFemale) {
+      addMesh(headPivot, new THREE.BoxGeometry(0.055, 0.028, 0.012), blushMat, side * 0.105, 0.155, -0.151, false);
+    }
+  }
+  addMesh(headPivot, new THREE.BoxGeometry(0.04, 0.06, 0.042), skinMat, 0, 0.18, -0.158, false);
+  addMesh(headPivot, new THREE.BoxGeometry(0.095, 0.019, 0.015), smileMat, 0, 0.112, -0.15, false);
+
+  // Subtle helper for glasses (Anas & Rajeet)
+  const addGlasses = (frameHex: number) => {
+    const frameMat = makeMat(frameHex, { roughness: 0.35, metalness: 0.55 });
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.25,
+      roughness: 0.08,
+      metalness: 0.3,
+      side: THREE.DoubleSide,
+    });
+    const glasses = new THREE.Group();
+    glasses.position.set(0, 0.222, -0.166);
+    headPivot.add(glasses);
+    for (const side of [-1, 1]) {
+      const cx = side * 0.075;
+      addMesh(glasses, new THREE.BoxGeometry(0.106, 0.014, 0.015), frameMat, cx, 0.039, 0, false);
+      addMesh(glasses, new THREE.BoxGeometry(0.106, 0.013, 0.015), frameMat, cx, -0.035, 0, false);
+      addMesh(glasses, new THREE.BoxGeometry(0.014, 0.086, 0.015), frameMat, cx + side * 0.047, 0.002, 0, false);
+      addMesh(glasses, new THREE.BoxGeometry(0.012, 0.084, 0.015), frameMat, cx - side * 0.047, 0.002, 0, false);
+      addMesh(glasses, new THREE.PlaneGeometry(0.084, 0.064), lensMat, cx, 0.002, -0.001, false);
+      addMesh(glasses, new THREE.BoxGeometry(0.012, 0.012, 0.16), frameMat, cx + side * 0.048, 0.025, 0.08, false);
+    }
+    addMesh(glasses, new THREE.BoxGeometry(0.046, 0.013, 0.015), frameMat, 0, 0.02, 0, false);
+  };
+
+  // Distinct hairstyles & headwear
+  if (isFemale) {
+    // Top volume + parted side-framing locks
+    addMesh(headPivot, new THREE.BoxGeometry(0.35, 0.115, 0.34), hairMat, 0, 0.382, 0.01);
+    addMesh(headPivot, new THREE.BoxGeometry(0.16, 0.055, 0.095), hairMat, -0.075, 0.35, -0.125).rotation.z = 0.18;
+    addMesh(headPivot, new THREE.BoxGeometry(0.16, 0.055, 0.095), hairMat, 0.075, 0.35, -0.125).rotation.z = -0.18;
+
+    const longDrop = profile.style === 'aurpy' ? 0.36 : 0.56; // Aurpy shoulder-length, others flowing past shoulders
+    const backY = 0.34 - longDrop * 0.5;
+    addMesh(headPivot, new THREE.BoxGeometry(0.36, longDrop, 0.12), hairMat, 0, backY, 0.125);
+    addMesh(headPivot, new THREE.BoxGeometry(0.062, longDrop * 0.72, 0.16), hairMat, -0.168, 0.32 - longDrop * 0.34, 0.025);
+    addMesh(headPivot, new THREE.BoxGeometry(0.062, longDrop * 0.72, 0.16), hairMat, 0.168, 0.32 - longDrop * 0.34, 0.025);
+  } else if (profile.style === 'shakil') {
+    // Hair peeks beneath sporty baseball cap (visor facing -Z)
+    addMesh(headPivot, new THREE.BoxGeometry(0.325, 0.15, 0.11), hairMat, 0, 0.24, 0.115);
+    addMesh(headPivot, new THREE.BoxGeometry(0.345, 0.11, 0.34), primaryMat, 0, 0.375, 0.01);
+    const dome = addMesh(headPivot, new THREE.IcosahedronGeometry(0.175, 0), secondaryMat, 0, 0.42, 0.02);
+    dome.scale.set(1.04, 0.58, 1.08);
+    // Visor pointing straight forward (-Z)
+    addMesh(headPivot, new THREE.BoxGeometry(0.28, 0.028, 0.18), secondaryMat, 0, 0.335, -0.2);
+    // Crisp white cap emblem
+    addMesh(headPivot, new THREE.BoxGeometry(0.065, 0.045, 0.016), accentMat, 0, 0.388, -0.165, false);
+  } else if (profile.style === 'anas') {
+    // Neat dark professor hair + glasses
+    addMesh(headPivot, new THREE.BoxGeometry(0.34, 0.1, 0.33), hairMat, 0, 0.38, 0.008);
+    addMesh(headPivot, new THREE.BoxGeometry(0.25, 0.052, 0.085), hairMat, -0.02, 0.348, -0.132).rotation.z = 0.08;
+    addMesh(headPivot, new THREE.BoxGeometry(0.33, 0.22, 0.105), hairMat, 0, 0.255, 0.12);
+    addGlasses(0x3f2e1d);
+  } else if (profile.style === 'rajeet') {
+    // Friendly neat dark hair + sleek tech glasses
+    addMesh(headPivot, new THREE.BoxGeometry(0.345, 0.105, 0.335), hairMat, 0, 0.382, 0.008);
+    addMesh(headPivot, new THREE.BoxGeometry(0.26, 0.052, 0.08), hairMat, 0.02, 0.346, -0.132).rotation.z = -0.08;
+    addMesh(headPivot, new THREE.BoxGeometry(0.335, 0.22, 0.11), hairMat, 0, 0.255, 0.12);
+    addGlasses(0x1f2937);
+  } else if (profile.style === 'swapnil') {
+    // Trendy styled wavy volume hair
+    addMesh(headPivot, new THREE.BoxGeometry(0.348, 0.115, 0.34), hairMat, 0, 0.384, 0.008);
+    addMesh(headPivot, new THREE.IcosahedronGeometry(0.115, 0), hairMat, -0.06, 0.435, -0.05);
+    addMesh(headPivot, new THREE.IcosahedronGeometry(0.12, 0), hairMat, 0.06, 0.43, -0.02);
+    addMesh(headPivot, new THREE.BoxGeometry(0.335, 0.23, 0.11), hairMat, 0, 0.255, 0.12);
+  } else if (profile.style === 'jobayer') {
+    // Crisp swept quiff hair
+    addMesh(headPivot, new THREE.BoxGeometry(0.34, 0.105, 0.335), hairMat, 0, 0.382, 0.008);
+    const quiff = addMesh(headPivot, new THREE.BoxGeometry(0.23, 0.072, 0.115), hairMat, 0, 0.432, -0.095);
+    quiff.rotation.x = -0.2;
+    addMesh(headPivot, new THREE.BoxGeometry(0.33, 0.21, 0.105), hairMat, 0, 0.258, 0.118);
+  } else {
+    // Mizan: relaxed friendly short dark hair
+    addMesh(headPivot, new THREE.BoxGeometry(0.335, 0.1, 0.33), hairMat, 0, 0.38, 0.008);
+    addMesh(headPivot, new THREE.BoxGeometry(0.26, 0.048, 0.075), hairMat, 0, 0.346, -0.13);
+    addMesh(headPivot, new THREE.BoxGeometry(0.325, 0.2, 0.105), hairMat, 0, 0.262, 0.118);
+  }
+
+  // --- Crisp Floating Name Badge Sprite ---
+  const badgeTex = createNameBadgeTexture(profile.name);
+  const badgeMat = new THREE.SpriteMaterial({
+    map: badgeTex,
+    transparent: true,
+    depthWrite: false,
+  });
+  const nameBadge = new THREE.Sprite(badgeMat);
+  nameBadge.position.set(0, BADGE_Y, 0);
+  nameBadge.scale.set(BADGE_SCALE_X, BADGE_SCALE_Y, 1);
+  group.add(nameBadge);
+
+  return {
+    index,
+    profile,
+    group,
+    charGroup,
+    torsoPivot,
+    headPivot,
+    leftLegPivot: leftLeg.hipPivot,
+    rightLegPivot: rightLeg.hipPivot,
+    leftKneePivot: leftLeg.kneePivot,
+    rightKneePivot: rightLeg.kneePivot,
+    leftArmPivot: leftArm.armPivot,
+    rightArmPivot: rightArm.armPivot,
+    leftForearmPivot: leftArm.forearmPivot,
+    rightForearmPivot: rightArm.forearmPivot,
+    nameBadge,
+    pos: anchor.pos.clone(),
+    targetPos: anchor.pos.clone(),
+    targetYaw: anchor.yaw,
+    yaw: anchor.yaw,
+    activity: anchor.activity ?? profile.defaultActivity,
+    moving: false,
+    walkCycle: index * 0.7,
+    idlePhase: index * 1.17 + 0.3,
+    waveTimer: 0,
+    talkTimer: 0,
+    turnTimer: 0,
+    turnTargetYaw: anchor.yaw,
+    lineCursor: 0,
+    chatCursor: 0,
+  };
+}
+
+export function createTheaterplatzFriends(
+  plaza: TheaterplatzData,
+  sound: SoundAPI,
+  particles: ParticleAPI
+): ReunionAPI {
+  const group = new THREE.Group();
+  group.name = 'TheaterplatzFriends_ReunionCrew';
+
+  const getGroundY = (x: number, z: number): number => plaza.getGroundHeight(x, z) ?? 0.16;
+
+  const getAnchorFor = (f: ReunionFormation, idx: number): FriendAnchor => {
+    const list = plaza.friendSpots[f];
+    const spot = list?.[idx];
+    if (spot) {
+      return {
+        pos: new THREE.Vector3(spot.pos.x, getGroundY(spot.pos.x, spot.pos.z), spot.pos.z),
+        yaw: spot.yaw,
+        seated: spot.seated,
+        activity: spot.activity,
+      };
+    }
+    // Safe fallback around plaza fountain if spots array is ever shorter
+    const angle = (idx / FRIEND_PROFILES.length) * Math.PI * 2;
+    const fx = FOUNTAIN_X + Math.cos(angle) * 6.5;
+    const fz = FOUNTAIN_Z + Math.sin(angle) * 6.5;
+    return {
+      pos: new THREE.Vector3(fx, getGroundY(fx, fz), fz),
+      yaw: Math.atan2(-(FOUNTAIN_X - fx), -(FOUNTAIN_Z - fz)),
+      activity: FRIEND_PROFILES[idx].defaultActivity,
+    };
+  };
+
+  let formation: ReunionFormation = 'roam';
+  let lastOnSpeak: ((name: string, text: string) => void) | null = null;
+  let skitQueue: SkitEntry[] = [];
+  let skitTimer = 0;
+  let skitCursor = 0;
+  let ambientTimer = 7.8;
+  let ambientCursor = 0;
+  let cheerCursor = 0;
+  let groupWaveTimer = 0;
+  let lastSpeakerIndex = -1;
+
+  const friends: FriendEntity[] = FRIEND_PROFILES.map((profile, idx) => {
+    const anchor = getAnchorFor('roam', idx);
+    const entity = buildFriendEntity(profile, idx, anchor);
+    group.add(entity.group);
+    return entity;
+  });
+
+  const emitSparkle = (friend: FriendEntity, color = 0xfef08a, count = 10) => {
+    const p = new THREE.Vector3(friend.pos.x, friend.pos.y + 1.85, friend.pos.z);
+    particles.emitBurst(p, color, count, 2.8);
+  };
+
+  const applyFormationTargets = (f: ReunionFormation, snapImmediately: boolean) => {
+    formation = f;
+    for (const friend of friends) {
+      const anchor = getAnchorFor(f, friend.index);
+      friend.targetPos.copy(anchor.pos);
+      friend.targetYaw = anchor.yaw;
+      friend.activity = anchor.activity ?? friend.profile.defaultActivity;
+      if (snapImmediately) {
+        friend.pos.copy(anchor.pos);
+        friend.yaw = anchor.yaw;
+        friend.moving = false;
+        friend.turnTimer = 0;
+        friend.waveTimer = 0;
+        friend.talkTimer = 0;
+        friend.group.position.copy(friend.pos);
+        friend.group.rotation.y = friend.yaw;
+      } else {
+        const dx = friend.targetPos.x - friend.pos.x;
+        const dz = friend.targetPos.z - friend.pos.z;
+        friend.moving = dx * dx + dz * dz > 0.01;
+        friend.turnTimer = 0;
+      }
+    }
+  };
+
+  const setFormation = (f: ReunionFormation, onSpeak?: (name: string, text: string) => void): void => {
+    if (onSpeak) lastOnSpeak = onSpeak;
+    applyFormationTargets(f, false);
+    if (f === 'photo') {
+      const burstCenter = new THREE.Vector3(-62, 1.9, -348.5);
+      particles.emitBurst(burstCenter, 0xfde68a, 14, 3.6);
+    }
+    const toast = FORMATION_TOASTS[f];
+    if (onSpeak) {
+      onSpeak(toast.name, toast.text);
+    }
+  };
+
+  const cycleFormation = (onSpeak: (name: string, text: string) => void): ReunionFormation => {
+    lastOnSpeak = onSpeak;
+    const next: ReunionFormation =
+      formation === 'roam' ? 'cafe' : formation === 'cafe' ? 'photo' : 'roam';
+    setFormation(next, onSpeak);
+    return next;
+  };
+
+  const triggerAction = (
+    action: 'wave' | 'banter',
+    onSpeak: (name: string, text: string) => void
+  ): void => {
+    lastOnSpeak = onSpeak;
+    if (action === 'wave') {
+      groupWaveTimer = 2.7;
+      for (const friend of friends) {
+        friend.waveTimer = 2.7 + (friend.index % 3) * 0.14;
+      }
+      sound.playCheersClink();
+      // Compute group centroid for joyous confetti burst
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      for (const friend of friends) {
+        cx += friend.pos.x;
+        cy += friend.pos.y;
+        cz += friend.pos.z;
+      }
+      const inv = 1 / friends.length;
+      const center = new THREE.Vector3(cx * inv, cy * inv + 2.4, cz * inv);
+      particles.emitConfetti(center);
+      particles.emitConfetti(new THREE.Vector3(center.x - 1.8, center.y + 0.3, center.z));
+      particles.emitConfetti(new THREE.Vector3(center.x + 1.8, center.y + 0.3, center.z));
+
+      const toast = GROUP_CHEER_TOASTS[cheerCursor % GROUP_CHEER_TOASTS.length];
+      cheerCursor += 1;
+      onSpeak(toast.name, toast.text);
+      return;
+    }
+
+    // action === 'banter': launch next hilarious timed comedy skit!
+    const skit = COMEDY_SKITS[skitCursor % COMEDY_SKITS.length];
+    skitCursor += 1;
+    sound.playLaughChime();
+
+    skitQueue = skit.map((line, i) => ({
+      friendIndex: line.friendIndex,
+      text: line.text,
+      delay: i === 0 ? 0 : SKIT_SPACING,
+      sparkle: true,
+    }));
+    skitTimer = 0;
+
+    // Fire first line immediately so feedback feels instant!
+    const first = skitQueue.shift();
+    if (first) {
+      const speaker = friends[first.friendIndex];
+      speaker.talkTimer = 2.3;
+      lastSpeakerIndex = speaker.index;
+      emitSparkle(speaker, 0xfef08a, 12);
+      onSpeak(speaker.profile.name, first.text);
+      if (skitQueue.length > 0) {
+        skitTimer = skitQueue[0].delay;
+      }
+    }
+    ambientTimer = 9.5;
+  };
+
+  const getInteractable = (playerPos: THREE.Vector3): Interactable | null => {
+    let closest: FriendEntity | null = null;
+    let closestDistSq = INTERACT_RADIUS * INTERACT_RADIUS;
+
+    for (const friend of friends) {
+      const dx = playerPos.x - friend.pos.x;
+      const dz = playerPos.z - friend.pos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= closestDistSq) {
+        closestDistSq = dSq;
+        closest = friend;
+      }
+    }
+
+    if (!closest) return null;
+    const target = closest;
+    return {
+      id: `reunion-chat-${target.profile.name.toLowerCase()}`,
+      label: `Chat with ${target.profile.name}`,
+      position: new THREE.Vector3(target.pos.x, target.pos.y + 1.0, target.pos.z),
+      radius: INTERACT_RADIUS,
+      active: true,
+      onInteract: () => {
+        const dx = playerPos.x - target.pos.x;
+        const dz = playerPos.z - target.pos.z;
+        target.turnTargetYaw = Math.atan2(-dx, -dz);
+        target.turnTimer = 3.2;
+        target.waveTimer = 1.65;
+        target.talkTimer = 2.4;
+        lastSpeakerIndex = target.index;
+        emitSparkle(target, 0xfde68a, 10);
+        sound.playLaughChime();
+
+        const usePersonal = target.chatCursor % 2 === 0;
+        let line: string;
+        if (usePersonal) {
+          line = target.profile.chatLines[(target.chatCursor >> 1) % target.profile.chatLines.length];
+        } else {
+          line = target.profile.lines[target.lineCursor % target.profile.lines.length];
+          target.lineCursor += 1;
+        }
+        target.chatCursor += 1;
+        if (lastOnSpeak) {
+          lastOnSpeak(target.profile.name, line);
+        }
+      },
+    };
+  };
+
+  const updateMovement = (friend: FriendEntity, dt: number) => {
+    const toTargetX = friend.targetPos.x - friend.pos.x;
+    const toTargetZ = friend.targetPos.z - friend.pos.z;
+    const dist = Math.hypot(toTargetX, toTargetZ);
+
+    if (dist <= 0.08) {
+      friend.pos.x = friend.targetPos.x;
+      friend.pos.z = friend.targetPos.z;
+      const groundY = getGroundY(friend.pos.x, friend.pos.z);
+      friend.pos.y += (groundY - friend.pos.y) * Math.min(1, dt * 14);
+      friend.moving = false;
+
+      const desiredYaw = friend.turnTimer > 0 ? friend.turnTargetYaw : friend.targetYaw;
+      friend.yaw = lerpAngle(friend.yaw, desiredYaw, 1 - Math.exp(-8.5 * dt));
+      return;
+    }
+
+    friend.moving = true;
+    let steerX = toTargetX / dist;
+    let steerZ = toTargetZ / dist;
+
+    // Steer gently around Theaterplatz fountain at (-62, -327)
+    const dSegSq = distSqToSegment2D(
+      FOUNTAIN_X,
+      FOUNTAIN_Z,
+      friend.pos.x,
+      friend.pos.z,
+      friend.targetPos.x,
+      friend.targetPos.z
+    );
+    const fx = friend.pos.x - FOUNTAIN_X;
+    const fz = friend.pos.z - FOUNTAIN_Z;
+    const fDist = Math.hypot(fx, fz);
+
+    if (dSegSq < FOUNTAIN_STEER_RADIUS * FOUNTAIN_STEER_RADIUS && fDist > 0.01) {
+      // Smooth outward tangent direction around the fountain (never stalls on opposite side)
+      const nx = fx / fDist;
+      const nz = fz / fDist;
+      const t1x = -nz;
+      const t1z = nx;
+      const t2x = nz;
+      const t2z = -nx;
+      const dot1 = t1x * steerX + t1z * steerZ;
+      const dot2 = t2x * steerX + t2z * steerZ;
+      const tx = dot1 >= dot2 ? t1x : t2x;
+      const tz = dot1 >= dot2 ? t1z : t2z;
+
+      const pushOut = fDist < FOUNTAIN_DETOUR_RADIUS ? 0.55 : 0.15;
+      let ax = tx + nx * pushOut;
+      let az = tz + nz * pushOut;
+      const aLen = Math.hypot(ax, az);
+      if (aLen > 1e-4) {
+        ax /= aLen;
+        az /= aLen;
+      }
+      const blend = THREE.MathUtils.clamp((FOUNTAIN_DETOUR_RADIUS + 2.0 - fDist) / 2.6, 0.45, 0.96);
+      steerX = THREE.MathUtils.lerp(steerX, ax, blend);
+      steerZ = THREE.MathUtils.lerp(steerZ, az, blend);
+      const sLen = Math.hypot(steerX, steerZ);
+      if (sLen > 1e-4) {
+        steerX /= sLen;
+        steerZ /= sLen;
+      }
+    }
+
+    const speed = dist < 1.2 ? WALK_SPEED * Math.max(0.45, dist / 1.2) : WALK_SPEED;
+    const step = Math.min(dist, speed * dt);
+    friend.pos.x += steerX * step;
+    friend.pos.z += steerZ * step;
+
+    // Hard safety push outside fountain basin
+    const postFx = friend.pos.x - FOUNTAIN_X;
+    const postFz = friend.pos.z - FOUNTAIN_Z;
+    const postFDist = Math.hypot(postFx, postFz);
+    if (postFDist < FOUNTAIN_SAFE_RADIUS && postFDist > 1e-4) {
+      friend.pos.x = FOUNTAIN_X + (postFx / postFDist) * FOUNTAIN_SAFE_RADIUS;
+      friend.pos.z = FOUNTAIN_Z + (postFz / postFDist) * FOUNTAIN_SAFE_RADIUS;
+    }
+
+    const groundY = getGroundY(friend.pos.x, friend.pos.z);
+    friend.pos.y += (groundY - friend.pos.y) * Math.min(1, dt * 16);
+
+    const moveYaw = Math.atan2(-steerX, -steerZ);
+    friend.yaw = lerpAngle(friend.yaw, moveYaw, 1 - Math.exp(-11 * dt));
+    friend.walkCycle += dt * (speed * 2.05);
+  };
+
+  const animateFriend = (friend: FriendEntity, elapsed: number, playerPos: THREE.Vector3) => {
+    const p = friend.idlePhase;
+    const isPhoto = formation === 'photo';
+    const isTalking = friend.talkTimer > 0;
+    const isWaving = friend.waveTimer > 0 || groupWaveTimer > 0;
+
+    // Smooth torso/limb defaults
+    if (friend.moving) {
+      const s = Math.sin(friend.walkCycle);
+      const bob = Math.abs(Math.cos(friend.walkCycle)) * 0.055;
+      friend.charGroup.position.y = bob;
+      friend.torsoPivot.rotation.set(0.08, s * 0.07, -s * 0.03);
+      friend.headPivot.rotation.set(-0.04, -s * 0.05, 0);
+
+      friend.leftLegPivot.rotation.set(s * 0.62, 0, 0);
+      friend.rightLegPivot.rotation.set(-s * 0.62, 0, 0);
+      friend.leftKneePivot.rotation.set(Math.max(0, -s) * -0.58, 0, 0);
+      friend.rightKneePivot.rotation.set(Math.max(0, s) * -0.58, 0, 0);
+
+      if (friend.profile.style === 'rajeet') {
+        // Keep hands nicely over laptop while walking
+        friend.leftArmPivot.rotation.set(0.75, 0, -0.14);
+        friend.rightArmPivot.rotation.set(0.75, 0, 0.14);
+        friend.leftForearmPivot.rotation.set(0.65, 0.18, 0);
+        friend.rightForearmPivot.rotation.set(0.65, -0.18, 0);
+      } else if (friend.profile.style === 'swapnil') {
+        // Cradles guitar while walking
+        friend.leftArmPivot.rotation.set(0.55, 0.25, -0.1);
+        friend.leftForearmPivot.rotation.set(0.72, 0.2, 0);
+        friend.rightArmPivot.rotation.set(0.45, -0.2, 0.12);
+        friend.rightForearmPivot.rotation.set(0.68, -0.2, 0);
+      } else {
+        friend.leftArmPivot.rotation.set(-s * 0.45, 0, -0.06);
+        friend.rightArmPivot.rotation.set(s * 0.45, 0, 0.06);
+        friend.leftForearmPivot.rotation.set(0.28 + Math.max(0, s) * 0.2, 0, 0);
+        friend.rightForearmPivot.rotation.set(0.28 + Math.max(0, -s) * 0.2, 0, 0);
+      }
+      return;
+    }
+
+    // Standing / arrived poses
+    const talkBounce = isTalking ? Math.abs(Math.sin(elapsed * 8.5 + p)) * 0.032 : 0;
+    friend.charGroup.position.y = Math.sin(elapsed * 1.9 + p) * 0.012 + talkBounce;
+    friend.leftLegPivot.rotation.set(0, 0, 0);
+    friend.rightLegPivot.rotation.set(0, 0, 0);
+    friend.leftKneePivot.rotation.set(0, 0, 0);
+    friend.rightKneePivot.rotation.set(0, 0, 0);
+
+    // Base breathing torso & gentle head gaze
+    let torsoX = Math.sin(elapsed * 1.6 + p) * 0.02;
+    let torsoY = Math.sin(elapsed * 0.9 + p) * 0.035;
+    let torsoZ = Math.sin(elapsed * 1.1 + p) * 0.02;
+    let headX = Math.sin(elapsed * 1.3 + p) * 0.03;
+    let headY = Math.sin(elapsed * 0.75 + p) * 0.08;
+    let headZ = Math.sin(elapsed * 1.05 + p) * 0.03;
+
+    // Gentle default relaxed arms
+    let lArmX = 0.06;
+    let lArmY = 0;
+    let lArmZ = -0.1;
+    let lForeX = 0.2;
+    let lForeY = 0;
+
+    let rArmX = 0.06;
+    let rArmY = 0;
+    let rArmZ = 0.1;
+    let rForeX = 0.2;
+    let rForeY = 0;
+
+    if (isPhoto) {
+      // Tall proud smiling Opernhaus steps photo pose with subtle periodic cheer!
+      torsoX = Math.sin(elapsed * 1.5 + p) * 0.018;
+      torsoY = Math.sin(elapsed * 0.7 + p) * 0.025;
+      torsoZ = Math.sin(elapsed * 0.8 + p) * 0.022;
+      headX = -0.02 + Math.sin(elapsed * 1.8 + p) * 0.025;
+      headY = Math.sin(elapsed * 0.65 + p) * 0.045;
+
+      if (friend.profile.style === 'rajeet') {
+        lArmX = 0.72; lArmZ = -0.14; lForeX = 0.68; lForeY = 0.18;
+        rArmX = 0.72; rArmZ = 0.14; rForeX = 0.68; rForeY = -0.18;
+      } else if (friend.profile.style === 'swapnil') {
+        lArmX = 0.56; lArmY = 0.22; lForeX = 0.78;
+        rArmX = 0.48; rArmY = -0.22; rForeX = 0.62 + Math.sin(elapsed * 5.2) * 0.1;
+      } else if (friend.profile.style === 'anas') {
+        lArmX = 0.48; lArmZ = -0.12; lForeX = 0.55;
+      } else if (friend.profile.style === 'jobayer') {
+        rArmX = 0.45; rArmZ = 0.12; rForeX = 0.55;
+      } else if (friend.profile.style === 'shakil' || friend.profile.style === 'jannatul') {
+        rArmX = 0.35; rForeX = 0.48;
+      }
+
+      // Staggered cheerful micro-wave every few seconds in photo mode
+      const waveCycle = (elapsed * 0.55 + friend.index * 0.47) % 5.2;
+      if (waveCycle > 4.2 && friend.profile.style !== 'swapnil') {
+        rArmX = 0.25;
+        rArmZ = 2.42 + Math.sin(elapsed * 8.5 + p) * 0.2;
+        rForeX = 0.15;
+      }
+    } else {
+      // Signature expressive idle animations
+      switch (friend.activity) {
+        case 'teach': {
+          // Anas: lively lecturing right-hand gestures while holding mini clipboard
+          lArmX = 0.55;
+          lArmZ = -0.12;
+          lForeX = 0.62;
+          rArmX = 0.45 + Math.sin(elapsed * 3.1 + p) * 0.28;
+          rArmZ = 0.26 + Math.cos(elapsed * 2.2 + p) * 0.16;
+          rForeX = 0.58 + Math.sin(elapsed * 4.2 + p) * 0.26;
+          headX = Math.sin(elapsed * 2.4 + p) * 0.08;
+          torsoY = Math.sin(elapsed * 1.4 + p) * 0.12;
+          break;
+        }
+        case 'couple': {
+          // Sooha: playful amused head tilt & warm conversational hand beside Anas
+          headZ = 0.11 + Math.sin(elapsed * 1.9 + p) * 0.06;
+          headX = Math.sin(elapsed * 2.8 + p) * 0.05;
+          rArmX = 0.28 + Math.sin(elapsed * 2.2 + p) * 0.1;
+          rArmZ = 0.18;
+          rForeX = 0.62 + Math.sin(elapsed * 2.6 + p) * 0.15;
+          lArmX = 0.18;
+          lForeX = 0.42;
+          torsoZ = Math.sin(elapsed * 1.3 + p) * 0.04;
+          break;
+        }
+        case 'tech': {
+          // Rajeet: rapid friendly typing hands over glowing mini silver laptop
+          lArmX = 0.72 + Math.sin(elapsed * 9.5 + p) * 0.04;
+          lArmZ = -0.14;
+          lForeX = 0.66 + Math.sin(elapsed * 11.2 + p) * 0.08;
+          lForeY = 0.2;
+          rArmX = 0.72 + Math.cos(elapsed * 9.8 + p) * 0.04;
+          rArmZ = 0.14;
+          rForeX = 0.66 + Math.cos(elapsed * 12.1 + p) * 0.08;
+          rForeY = -0.2;
+          headX = 0.12 + Math.sin(elapsed * 1.6 + p) * 0.04;
+          break;
+        }
+        case 'music': {
+          // Swapnil: rhythmic acoustic guitar strum + happy head bob!
+          lArmX = 0.62;
+          lArmY = 0.26;
+          lArmZ = -0.06;
+          lForeX = 0.85;
+          lForeY = 0.2;
+          rArmX = 0.5 + Math.sin(elapsed * 6.8 + p) * 0.12;
+          rArmY = -0.24;
+          rArmZ = 0.14;
+          rForeX = 0.68 + Math.sin(elapsed * 6.8 + p) * 0.22;
+          rForeY = -0.22;
+          headX = Math.sin(elapsed * 3.4 + p) * 0.06;
+          headZ = Math.sin(elapsed * 1.7 + p) * 0.06;
+          torsoZ = Math.sin(elapsed * 1.7 + p) * 0.035;
+          break;
+        }
+        case 'camera': {
+          // Jobayer: periodically lifts compact camera up toward eyes to frame Theaterplatz!
+          const shotCycle = (elapsed * 0.42 + p) % 4.0;
+          const lift = shotCycle < 1.3 ? Math.sin((shotCycle / 1.3) * Math.PI) : 0;
+          rArmX = 0.26 + lift * 1.15;
+          rArmZ = 0.12 - lift * 0.1;
+          rForeX = 0.4 + lift * 0.92;
+          lArmX = 0.15 + lift * 0.95;
+          lArmZ = -0.14 + lift * 0.12;
+          lForeX = 0.25 + lift * 0.9;
+          headX = -0.02 + lift * 0.06;
+          headY = Math.sin(elapsed * 0.6 + p) * (0.28 - lift * 0.22);
+          break;
+        }
+        case 'coffee': {
+          // Shakil / Jannatul: cozy sips of warm cha/coffee
+          const sipCycle = (elapsed * 0.36 + p) % 4.2;
+          const sip = sipCycle < 1.15 ? Math.sin((sipCycle / 1.15) * Math.PI) : 0;
+          rArmX = 0.3 + sip * 0.72;
+          rForeX = 0.48 + sip * 0.78;
+          headX = sip * -0.08 + Math.sin(elapsed * 1.5 + p) * 0.03;
+          if (friend.profile.style === 'jannatul') {
+            lArmX = 0.45;
+            lArmZ = -0.1;
+            lForeX = 0.56;
+          }
+          break;
+        }
+        case 'chat':
+        default: {
+          // Aurpy / Mahi / Mizan: relaxed conversational nods & expressive gestures
+          rArmX = 0.24 + Math.sin(elapsed * 2.5 + p) * 0.18;
+          rArmZ = 0.16 + Math.cos(elapsed * 1.8 + p) * 0.08;
+          rForeX = 0.44 + Math.sin(elapsed * 3.1 + p) * 0.18;
+          lArmX = 0.14 + Math.cos(elapsed * 2.1 + p) * 0.1;
+          lForeX = 0.34 + Math.cos(elapsed * 2.6 + p) * 0.12;
+          headX = Math.sin(elapsed * 2.1 + p) * 0.05;
+          headY = Math.sin(elapsed * 1.1 + p) * 0.14;
+          break;
+        }
+      }
+    }
+
+    // Subtle speaking boost so you instantly spot who's telling the joke
+    if (isTalking) {
+      headX += Math.sin(elapsed * 11 + p) * 0.055;
+      torsoX += 0.04;
+      if (friend.profile.style !== 'rajeet' && friend.profile.style !== 'swapnil') {
+        rArmX = Math.max(rArmX, 0.45 + Math.sin(elapsed * 6.5 + p) * 0.16);
+        rForeX = Math.max(rForeX, 0.55 + Math.cos(elapsed * 7.2 + p) * 0.18);
+      }
+    }
+
+    // Look gently toward nearby player if idle & not in photo pose
+    if (!isPhoto && friend.turnTimer <= 0 && lastSpeakerIndex !== friend.index) {
+      const dx = playerPos.x - friend.pos.x;
+      const dz = playerPos.z - friend.pos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < 36) {
+        const toPlayer = Math.atan2(-dx, -dz);
+        const relYaw = wrapAngle(toPlayer - friend.yaw);
+        if (Math.abs(relYaw) < 1.1) {
+          headY = THREE.MathUtils.clamp(relYaw * 0.45, -0.42, 0.42);
+        }
+      }
+    }
+
+    // Simultaneous joyful group wave / personal greeting wave overrides right arm!
+    if (isWaving) {
+      const waveSwing = Math.sin(elapsed * 10.5 + p) * 0.28;
+      rArmX = 0.28;
+      rArmY = 0;
+      rArmZ = 2.52 + waveSwing;
+      rForeX = 0.16;
+      rForeY = 0;
+      if (groupWaveTimer > 0 && friend.profile.style !== 'swapnil' && friend.profile.style !== 'rajeet') {
+        // Double-cheer celebratory jump-sway energy
+        friend.charGroup.position.y += Math.abs(Math.sin(elapsed * 7.2 + p)) * 0.085;
+      }
+    }
+
+    friend.torsoPivot.rotation.set(torsoX, torsoY, torsoZ);
+    friend.headPivot.rotation.set(headX, headY, headZ);
+    friend.leftArmPivot.rotation.set(lArmX, lArmY, lArmZ);
+    friend.leftForearmPivot.rotation.set(lForeX, lForeY, 0);
+    friend.rightArmPivot.rotation.set(rArmX, rArmY, rArmZ);
+    friend.rightForearmPivot.rotation.set(rForeX, rForeY, 0);
+  };
+
+  const update = (
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    inPlaza: boolean,
+    onSpeak: (name: string, text: string) => void
+  ): void => {
+    const safeDt = Math.min(dt, 0.05);
+    lastOnSpeak = onSpeak;
+
+    if (groupWaveTimer > 0) {
+      groupWaveTimer = Math.max(0, groupWaveTimer - safeDt);
+    }
+
+    // Process queued comedy skit lines (zero setTimeout leaks!)
+    if (skitQueue.length > 0) {
+      skitTimer -= safeDt;
+      if (skitTimer <= 0) {
+        const next = skitQueue.shift()!;
+        const speaker = friends[next.friendIndex];
+        speaker.talkTimer = 2.3;
+        lastSpeakerIndex = speaker.index;
+        if (next.sparkle) {
+          emitSparkle(speaker, 0xfde68a, 10);
+        }
+        onSpeak(speaker.profile.name, next.text);
+        if (skitQueue.length > 0) {
+          skitTimer = skitQueue[0].delay;
+        }
+      }
+    } else if (inPlaza) {
+      // Ambient roam / café banter every 7.5–10s when no skit is active
+      ambientTimer -= safeDt;
+      if (ambientTimer <= 0) {
+        const speaker = friends[ambientCursor % friends.length];
+        ambientCursor += 1;
+        const line = speaker.profile.lines[speaker.lineCursor % speaker.profile.lines.length];
+        speaker.lineCursor += 1;
+        speaker.talkTimer = 2.4;
+        lastSpeakerIndex = speaker.index;
+        emitSparkle(speaker, 0xbae6fd, 6);
+        onSpeak(speaker.profile.name, line);
+        ambientTimer = 7.5 + ((ambientCursor * 1.37) % 2.5);
+      }
+    }
+
+    for (const friend of friends) {
+      if (friend.waveTimer > 0) friend.waveTimer = Math.max(0, friend.waveTimer - safeDt);
+      if (friend.talkTimer > 0) friend.talkTimer = Math.max(0, friend.talkTimer - safeDt);
+      if (friend.turnTimer > 0) friend.turnTimer = Math.max(0, friend.turnTimer - safeDt);
+
+      updateMovement(friend, safeDt);
+      animateFriend(friend, elapsed, playerPos);
+
+      friend.group.position.copy(friend.pos);
+      friend.group.rotation.y = friend.yaw;
+      friend.nameBadge.position.y = BADGE_Y;
+    }
+  };
+
+  const reset = (): void => {
+    skitQueue = [];
+    skitTimer = 0;
+    groupWaveTimer = 0;
+    ambientTimer = 7.8;
+    lastSpeakerIndex = -1;
+    applyFormationTargets('roam', true);
+  };
+
+  // Ensure initial ground snap matches plaza
+  applyFormationTargets('roam', true);
+
+  return {
+    group,
+    getFormation: () => formation,
+    cycleFormation,
+    setFormation,
+    triggerAction,
+    getInteractable,
+    update,
+    reset,
+  };
+}

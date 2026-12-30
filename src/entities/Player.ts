@@ -784,16 +784,23 @@ export class Player {
     const dx = this.velocity.x * safeDt;
     const dz = this.velocity.z * safeDt;
 
-    this.position.x = THREE.MathUtils.clamp(this.position.x + dx, WORLD_MIN_X, WORLD_MAX_X);
+    const minX =
+      this.position.z <= -286 && this.position.z >= -378 ? -94 : WORLD_MIN_X;
+    const minZ = this.position.x < -30 ? -358 : WORLD_MIN_Z;
+
+    this.position.x = THREE.MathUtils.clamp(this.position.x + dx, minX, WORLD_MAX_X);
     this.resolveCollisions(colliders, radius, 'x');
 
-    this.position.z = THREE.MathUtils.clamp(this.position.z + dz, WORLD_MIN_Z, WORLD_MAX_Z);
+    this.position.z = THREE.MathUtils.clamp(this.position.z + dz, minZ, WORLD_MAX_Z);
     this.resolveCollisions(colliders, radius, 'z');
 
     // Final radial pass handles diagonal corner grazing
     this.resolveCollisions(colliders, radius, 'both');
-    this.position.x = THREE.MathUtils.clamp(this.position.x, WORLD_MIN_X, WORLD_MAX_X);
-    this.position.z = THREE.MathUtils.clamp(this.position.z, WORLD_MIN_Z, WORLD_MAX_Z);
+    const finalMinX =
+      this.position.z <= -286 && this.position.z >= -378 ? -94 : WORLD_MIN_X;
+    const finalMinZ = this.position.x < -30 ? -358 : WORLD_MIN_Z;
+    this.position.x = THREE.MathUtils.clamp(this.position.x, finalMinX, WORLD_MAX_X);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, finalMinZ, WORLD_MAX_Z);
 
     // Coyote time & jump
     if (this.grounded) {

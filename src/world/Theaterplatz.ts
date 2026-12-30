@@ -1,0 +1,1532 @@
+import * as THREE from 'three';
+import type {
+  AABB,
+  FriendAnchor,
+  NightGlowRef,
+  ReunionFormation,
+  TheaterplatzData,
+} from '../types';
+import { createSignTexture } from '../utils/textures';
+import {
+  addCollider,
+  makeBench,
+  makeBox,
+  makeGlowMat,
+  makeSignMesh,
+  makeStylizedTree,
+  stdMat,
+} from './Landmarks';
+
+const PLAZA_Y = 0.16;
+const TERRACE_Y = 1.16;
+const FOUNTAIN_X = -62;
+const FOUNTAIN_Z = -327;
+
+/**
+ * Smooth stepped elevation map covering Theaterplatz, its connecting
+ * promenade from TU Chemnitz, and the cascading Opernhaus Theatron steps.
+ */
+function getTheaterplatzGroundHeight(x: number, z: number): number | null {
+  if (x >= -74 && x <= -50 && z >= -353 && z <= -345) {
+    const t = Math.max(0, Math.min(1, (-345 - z) / 7));
+    return PLAZA_Y + 1.0 * t;
+  }
+  if (x >= -76 && x <= -48 && z >= -356 && z <= -353) {
+    return TERRACE_Y;
+  }
+  const inPlaza = x >= -94 && x <= -34 && z >= -358 && z <= -306;
+  const inPromenade = x >= -36 && x <= -8.5 && z >= -339 && z <= -325;
+  if (inPlaza || inPromenade) {
+    return PLAZA_Y;
+  }
+  return null;
+}
+
+function makeClassicalColumn(
+  height: number,
+  radius: number,
+  stoneMat: THREE.Material,
+  capMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const baseH = 0.42;
+  const capH = 0.44;
+  const shaftH = Math.max(0.5, height - baseH - capH);
+
+  const plinth = makeBox(radius * 2.75, baseH * 0.6, radius * 2.75, capMat);
+  plinth.position.y = baseH * 0.3;
+  g.add(plinth);
+
+  const torus = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 1.18, radius * 1.32, baseH * 0.4, 10),
+    stoneMat
+  );
+  torus.position.y = baseH * 0.8;
+  torus.castShadow = true;
+  g.add(torus);
+
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.88, radius * 1.02, shaftH, 10),
+    stoneMat
+  );
+  shaft.position.y = baseH + shaftH / 2;
+  shaft.castShadow = true;
+  shaft.receiveShadow = true;
+  g.add(shaft);
+
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 1.18, radius * 0.9, capH * 0.55, 10),
+    capMat
+  );
+  neck.position.y = baseH + shaftH + capH * 0.275;
+  g.add(neck);
+
+  const abacus = makeBox(radius * 2.8, capH * 0.45, radius * 2.8, capMat);
+  abacus.position.y = baseH + shaftH + capH * 0.775;
+  g.add(abacus);
+
+  return g;
+}
+
+function makeArchedWindow(
+  w: number,
+  h: number,
+  glassMat: THREE.Material,
+  trimMat: THREE.Material,
+  facing: '+Z' | '-Z' | '+X' | '-X'
+): THREE.Group {
+  const g = new THREE.Group();
+  const rectH = Math.max(0.4, h - w * 0.5);
+  const archR = w * 0.5;
+
+  const pane = makeBox(w, rectH, 0.08, glassMat, false, false);
+  pane.position.y = rectH / 2;
+  g.add(pane);
+
+  const archShape = new THREE.Shape();
+  archShape.absarc(0, 0, archR, 0, Math.PI, false);
+  archShape.lineTo(-archR, 0);
+  const archGeo = new THREE.ExtrudeGeometry(archShape, {
+    depth: 0.08,
+    bevelEnabled: false,
+    curveSegments: 10,
+  });
+  const arch = new THREE.Mesh(archGeo, glassMat);
+  arch.position.set(0, rectH, -0.04);
+  g.add(arch);
+
+  // Sill & central mullion bar for authentic European fenestration
+  const sill = makeBox(w + 0.34, 0.16, 0.24, trimMat, false, false);
+  sill.position.set(0, -0.04, 0.06);
+  g.add(sill);
+
+  const vMullion = makeBox(0.08, rectH + archR * 0.9, 0.12, trimMat, false, false);
+  vMullion.position.set(0, (rectH + archR * 0.9) / 2, 0.04);
+  g.add(vMullion);
+
+  const hMullion = makeBox(w, 0.08, 0.12, trimMat, false, false);
+  hMullion.position.set(0, rectH * 0.55, 0.04);
+  g.add(hMullion);
+
+  // Keystone at crown of arch
+  const keystone = makeBox(0.28, 0.34, 0.22, trimMat, false, false);
+  keystone.position.set(0, rectH + archR + 0.02, 0.06);
+  g.add(keystone);
+
+  if (facing === '-Z') g.rotation.y = Math.PI;
+  else if (facing === '+X') g.rotation.y = Math.PI / 2;
+  else if (facing === '-X') g.rotation.y = -Math.PI / 2;
+  return g;
+}
+
+function makeEuropeanLamp(
+  nightGlows: NightGlowRef[],
+  x: number,
+  y: number,
+  z: number,
+  height = 4.35
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+
+  const iron = stdMat(0x232930, 0.58, 0.52);
+  const brass = stdMat(0x9a7d4a, 0.42, 0.6);
+  const globeMat = makeGlowMat(
+    nightGlows,
+    0xfff6dc,
+    0xffca6b,
+    2.6,
+    0.26,
+    0.18
+  );
+
+  const plinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.26, 0.55, 8),
+    iron
+  );
+  plinth.position.y = 0.275;
+  plinth.castShadow = true;
+  g.add(plinth);
+
+  const poleH = height - 0.55 - 0.42;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.095, poleH, 8),
+    iron
+  );
+  pole.position.y = 0.55 + poleH / 2;
+  pole.castShadow = true;
+  g.add(pole);
+
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.09, 0.16, 8),
+    brass
+  );
+  collar.position.y = 0.55 + poleH;
+  g.add(collar);
+
+  const globe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), globeMat);
+  globe.position.y = height - 0.16;
+  g.add(globe);
+
+  const cap = new THREE.Mesh(
+    new THREE.ConeGeometry(0.22, 0.18, 8),
+    iron
+  );
+  cap.position.y = height + 0.14;
+  g.add(cap);
+
+  return g;
+}
+
+function makeGranitePlanterTree(
+  x: number,
+  y: number,
+  z: number,
+  scale = 1.0,
+  variant = 1
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+
+  const granite = stdMat(0xb6b2a8, 0.88, 0.03);
+  const rim = stdMat(0xd4d0c6, 0.84, 0.03);
+  const soil = stdMat(0x4b3b2c, 0.96, 0.01);
+
+  const base = makeBox(1.85, 0.52, 1.85, granite);
+  base.position.y = 0.26;
+  g.add(base);
+
+  const topRim = makeBox(2.02, 0.12, 2.02, rim);
+  topRim.position.y = 0.54;
+  g.add(topRim);
+
+  const dirt = makeBox(1.62, 0.08, 1.62, soil, false, true);
+  dirt.position.y = 0.57;
+  g.add(dirt);
+
+  const tree = makeStylizedTree(0, 0.56, 0, scale, variant, false);
+  g.add(tree);
+
+  return g;
+}
+
+function buildPlazaSignboard(
+  nightGlows: NightGlowRef[]
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(-24, PLAZA_Y, -325.2);
+  // Sign faces +X toward visitors walking from TU Chemnitz campus
+  g.rotation.y = Math.PI / 2;
+
+  const iron = stdMat(0x262c34, 0.55, 0.55);
+  const goldTrim = stdMat(0xc8a44d, 0.4, 0.58);
+
+  const tex = createSignTexture(
+    ['THEATERPLATZ', 'CHEMNITZ • KULTURQUARTIER'],
+    {
+      width: 640,
+      height: 192,
+      bg: '#1c2633',
+      fg: '#f8fafc',
+      border: '#d4af37',
+      accentBar: '#005f50',
+      fontSize: 44,
+    }
+  );
+  // Exact 640:192 = 10:3 aspect ratio -> 2.4m x 0.72m
+  const signW = 2.4;
+  const signH = 0.72;
+  const frameH = signH + 0.14;
+  const signCenterY = 2.66;
+  const frameBottomY = signCenterY - frameH / 2; // 2.23
+
+  // Pole stops cleanly BELOW the sign frame
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.24, 0.22, 8),
+    iron
+  );
+  base.position.y = 0.11;
+  base.castShadow = true;
+  g.add(base);
+
+  const poleH = frameBottomY - 0.22;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.075, poleH, 8),
+    iron
+  );
+  pole.position.y = 0.22 + poleH / 2;
+  pole.castShadow = true;
+  g.add(pole);
+
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.08, 0.12, 8),
+    goldTrim
+  );
+  collar.position.y = frameBottomY - 0.06;
+  g.add(collar);
+
+  const frame = makeBox(signW + 0.16, frameH, 0.14, iron);
+  frame.position.y = signCenterY;
+  g.add(frame);
+
+  const capBar = makeBox(signW + 0.24, 0.08, 0.2, goldTrim);
+  capBar.position.y = signCenterY + frameH / 2 + 0.04;
+  g.add(capBar);
+
+  const front = makeSignMesh(tex, signW, signH, nightGlows, 0.9);
+  front.position.set(0, signCenterY, 0.082);
+  g.add(front);
+
+  const back = makeSignMesh(tex, signW, signH, nightGlows, 0.9);
+  back.position.set(0, signCenterY, -0.082);
+  back.rotation.y = Math.PI;
+  g.add(back);
+
+  return g;
+}
+
+function buildPavingAndPromenade(group: THREE.Group): void {
+  const lightGranite = stdMat(0xdcd4c6, 0.88, 0.02);
+  const warmLimestone = stdMat(0xd4cbb8, 0.9, 0.02);
+  const cobbleBand = stdMat(0xa59b8c, 0.92, 0.02);
+  const ringDark = stdMat(0x8e8476, 0.9, 0.03);
+  const ringLight = stdMat(0xe5ddd0, 0.86, 0.02);
+  const curbStone = stdMat(0x9a9387, 0.88, 0.03);
+
+  // Connecting Promenade: x ∈ [-36, -8.5], z ∈ [-338, -326]
+  const promSlab = makeBox(27.5, 0.04, 12.0, lightGranite, false, true);
+  promSlab.position.set(-22.25, PLAZA_Y - 0.014, -332);
+  group.add(promSlab);
+
+  // Flagstone joints & curb borders along promenade
+  for (let x = -34; x <= -10; x += 4.0) {
+    const seam = makeBox(0.18, 0.044, 11.4, cobbleBand, false, true);
+    seam.position.set(x, PLAZA_Y - 0.014, -332);
+    group.add(seam);
+  }
+  const promCenterStrip = makeBox(27.5, 0.045, 0.65, cobbleBand, false, true);
+  promCenterStrip.position.set(-22.25, PLAZA_Y - 0.013, -332);
+  group.add(promCenterStrip);
+
+  for (const cz of [-338.1, -325.9]) {
+    const curb = makeBox(27.5, 0.08, 0.34, curbStone, false, true);
+    curb.position.set(-22.25, PLAZA_Y + 0.015, cz);
+    group.add(curb);
+  }
+
+  // Grand Open European Square Paving: x ∈ [-86, -36], z ∈ [-356, -308]
+  const plazaSlab = makeBox(50.0, 0.04, 48.0, warmLimestone, false, true);
+  plazaSlab.position.set(-61, PLAZA_Y - 0.012, -332);
+  group.add(plazaSlab);
+
+  // Subtle aprons extending to St.-Petri-Kirche (-94..-86) and Kunstsammlungen (-308..-302)
+  const westApron = makeBox(9.0, 0.04, 30.0, lightGranite, false, true);
+  westApron.position.set(-90.0, PLAZA_Y - 0.015, -332);
+  group.add(westApron);
+
+  const southApron = makeBox(38.0, 0.04, 6.5, lightGranite, false, true);
+  southApron.position.set(-62, PLAZA_Y - 0.015, -304.8);
+  group.add(southApron);
+
+  const hotelApron = makeBox(11.0, 0.04, 15.0, lightGranite, false, true);
+  hotelApron.position.set(-36, PLAZA_Y - 0.015, -354);
+  group.add(hotelApron);
+
+  // Cobblestone border bands framing the grand square
+  const borderN = makeBox(50.0, 0.042, 1.4, cobbleBand, false, true);
+  borderN.position.set(-61, PLAZA_Y - 0.011, -355.3);
+  group.add(borderN);
+  const borderS = makeBox(50.0, 0.042, 1.4, cobbleBand, false, true);
+  borderS.position.set(-61, PLAZA_Y - 0.011, -308.7);
+  group.add(borderS);
+  const borderW = makeBox(1.4, 0.042, 48.0, cobbleBand, false, true);
+  borderW.position.set(-85.3, PLAZA_Y - 0.011, -332);
+  group.add(borderW);
+  const borderE = makeBox(1.4, 0.042, 48.0, cobbleBand, false, true);
+  borderE.position.set(-36.7, PLAZA_Y - 0.011, -332);
+  group.add(borderE);
+
+  // Cross-axis stone avenues leading straight to Opera steps, Kirche, and Museum
+  const axisNS = makeBox(3.6, 0.043, 46.0, ringLight, false, true);
+  axisNS.position.set(-62, PLAZA_Y - 0.01, -332);
+  group.add(axisNS);
+  const axisEW = makeBox(48.0, 0.043, 3.6, ringLight, false, true);
+  axisEW.position.set(-61, PLAZA_Y - 0.01, -327);
+  group.add(axisEW);
+
+  // Flagstone grid lines across the plaza
+  for (let gx = -80; gx <= -42; gx += 6) {
+    const line = makeBox(0.18, 0.042, 45.2, cobbleBand, false, true);
+    line.position.set(gx, PLAZA_Y - 0.011, -332);
+    group.add(line);
+  }
+  for (let gz = -350; gz <= -314; gz += 6) {
+    const line = makeBox(47.2, 0.042, 0.18, cobbleBand, false, true);
+    line.position.set(-61, PLAZA_Y - 0.011, gz);
+    group.add(line);
+  }
+
+  // Decorative concentric radial stone rings around the central fountain
+  const radii: [number, number, THREE.Material][] = [
+    [3.2, 3.85, ringDark],
+    [4.4, 5.15, ringLight],
+    [6.1, 6.95, cobbleBand],
+    [8.2, 8.75, ringDark],
+  ];
+  for (let i = 0; i < radii.length; i++) {
+    const [rIn, rOut, mat] = radii[i];
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(rIn, rOut, 40),
+      mat
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(FOUNTAIN_X, PLAZA_Y + 0.012 + i * 0.001, FOUNTAIN_Z);
+    ring.receiveShadow = true;
+    group.add(ring);
+  }
+
+  // 8 radial spoke bands from fountain basin outward
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const spoke = makeBox(0.32, 0.012, 6.2, ringDark, false, true);
+    spoke.position.set(
+      FOUNTAIN_X + Math.sin(angle) * 5.6,
+      PLAZA_Y + 0.014,
+      FOUNTAIN_Z + Math.cos(angle) * 5.6
+    );
+    spoke.rotation.y = angle;
+    group.add(spoke);
+  }
+}
+
+function buildOpernhaus(
+  group: THREE.Group,
+  colliders: AABB[],
+  nightGlows: NightGlowRef[]
+): void {
+  const opera = new THREE.Group();
+  opera.position.set(-62, 0, -362);
+
+  const sandstone = stdMat(0xeadbc2, 0.85, 0.03);
+  const sandstoneTrim = stdMat(0xf5ecdc, 0.82, 0.03);
+  const plinthStone = stdMat(0xbfb099, 0.88, 0.03);
+  const slateRoof = stdMat(0x46525e, 0.84, 0.08);
+  const copperDome = stdMat(0x5d8b7d, 0.65, 0.28);
+  const windowGlow = makeGlowMat(
+    nightGlows,
+    0x7c8e99,
+    0xffcf7a,
+    1.85,
+    0.16,
+    0.26
+  );
+  const uplightGlow = makeGlowMat(
+    nightGlows,
+    0xfff3d4,
+    0xffc766,
+    2.4,
+    0.22,
+    0.2
+  );
+
+  // Elevated top terrace (world x ∈ [-76, -48], z ∈ [-356, -352], top y = 1.16)
+  const terrace = makeBox(28.0, TERRACE_Y, 4.2, plinthStone);
+  terrace.position.set(0, TERRACE_Y / 2, 8.1);
+  opera.add(terrace);
+
+  // Low stone cheek walls flanking the grand Theatron steps (outside x ∈ [-74, -50])
+  for (const sx of [-12.55, 12.55]) {
+    const cheek = makeBox(1.1, 0.85, 7.6, sandstoneTrim);
+    cheek.position.set(sx, 0.58, 13.2);
+    opera.add(cheek);
+    const finial = makeBox(1.3, 0.22, 1.3, plinthStone);
+    finial.position.set(sx, 1.05, 16.5);
+    opera.add(finial);
+  }
+
+  // Cascading 5 wide stone Theatron steps descending z = -352 (local +10) to -345 (local +17)
+  // Step heights tuned so photo rows at z=-349.8 (0.85m) & z=-347.2 (0.47m) stand flush!
+  const stepTops = [0.31, 0.47, 0.66, 0.85, 1.01];
+  const stepDepth = 7.0 / 5; // 1.4m
+  for (let i = 0; i < 5; i++) {
+    const topY = stepTops[i];
+    const h = topY - PLAZA_Y;
+    const stepZ = 17.0 - (i + 0.5) * stepDepth;
+    const stepMat = i % 2 === 0 ? plinthStone : sandstoneTrim;
+    const step = makeBox(24.0, h, stepDepth + 0.08, stepMat);
+    step.position.set(0, PLAZA_Y + h / 2, stepZ);
+    opera.add(step);
+  }
+
+  // Main monumental palace body (w=36, h=15, d=14) resting above terrace
+  const bodyBaseY = TERRACE_Y;
+  const plinth = makeBox(36.8, 2.2, 14.6, plinthStone);
+  plinth.position.set(0, bodyBaseY + 1.1, 0);
+  opera.add(plinth);
+
+  const mainBody = makeBox(36, 15, 14, sandstone);
+  mainBody.position.set(0, bodyBaseY + 7.5, 0);
+  opera.add(mainBody);
+
+  // Horizontal string courses & crowning cornice
+  for (const cy of [bodyBaseY + 2.35, bodyBaseY + 9.9, bodyBaseY + 14.85]) {
+    const band = makeBox(36.9, 0.48, 14.9, sandstoneTrim);
+    band.position.set(0, cy, 0);
+    opera.add(band);
+  }
+
+  // Mansard slate roof + subtle stagehouse fly-tower behind
+  const roof = makeBox(35.0, 2.4, 13.0, slateRoof);
+  roof.position.set(0, bodyBaseY + 16.2, 0);
+  opera.add(roof);
+
+  const flyTower = makeBox(16.5, 4.6, 8.2, sandstone);
+  flyTower.position.set(0, bodyBaseY + 17.6, -2.5);
+  opera.add(flyTower);
+  const flyCap = makeBox(17.4, 0.8, 9.0, copperDome);
+  flyCap.position.set(0, bodyBaseY + 20.2, -2.5);
+  opera.add(flyCap);
+
+  // Decorative corner pilasters flanking facade
+  for (const px of [-17.4, -12.6, 12.6, 17.4]) {
+    const pil = makeBox(0.95, 12.4, 0.42, sandstoneTrim);
+    pil.position.set(px, bodyBaseY + 8.6, 7.12);
+    opera.add(pil);
+  }
+
+  // Wing arched warmly-lit windows (2 on each side of portico)
+  for (const wx of [-15.0, -10.8, 10.8, 15.0]) {
+    const upperWin = makeArchedWindow(2.0, 4.8, windowGlow, sandstoneTrim, '+Z');
+    upperWin.position.set(wx, bodyBaseY + 5.1, 7.04);
+    opera.add(upperWin);
+
+    const lowerWin = makeArchedWindow(1.8, 2.7, windowGlow, sandstoneTrim, '+Z');
+    lowerWin.position.set(wx, bodyBaseY + 0.55, 7.04);
+    opera.add(lowerWin);
+  }
+
+  // Projecting central colonnade portico (6 tall classical columns at local z=+8.2 -> world z=-353.8)
+  const porticoDepth = 2.1;
+  const porticoBack = makeBox(19.0, 10.2, 0.5, plinthStone);
+  porticoBack.position.set(0, bodyBaseY + 5.1, 7.0);
+  opera.add(porticoBack);
+
+  // Grand arched foyer doors & tall foyer glass behind columns
+  for (const dx of [-5.2, 0, 5.2]) {
+    const foyerWin = makeArchedWindow(2.6, 5.4, windowGlow, sandstoneTrim, '+Z');
+    foyerWin.position.set(dx, bodyBaseY + 1.0, 7.26);
+    opera.add(foyerWin);
+  }
+
+  const colXs = [-7.8, -4.68, -1.56, 1.56, 4.68, 7.8];
+  for (const cx of colXs) {
+    const col = makeClassicalColumn(9.6, 0.52, sandstoneTrim, sandstone);
+    col.position.set(cx, bodyBaseY, 8.2);
+    opera.add(col);
+
+    // Subtle warm architectural uplight at each column base
+    const lamp = makeBox(0.38, 0.14, 0.38, uplightGlow, false, false);
+    lamp.position.set(cx, bodyBaseY + 0.07, 8.92);
+    opera.add(lamp);
+  }
+
+  // Entablature above columns (columns end at bodyBaseY + 9.6 = 10.76)
+  const entabY = bodyBaseY + 10.85; // 12.01 (height 2.5 -> 10.76..13.26)
+  const entab = makeBox(18.6, 2.5, porticoDepth + 1.1, sandstone);
+  entab.position.set(0, entabY, 7.9);
+  opera.add(entab);
+
+  const entabTrimBot = makeBox(19.1, 0.24, porticoDepth + 1.4, sandstoneTrim);
+  entabTrimBot.position.set(0, bodyBaseY + 9.68, 7.9);
+  opera.add(entabTrimBot);
+
+  const entabTrimTop = makeBox(19.6, 0.36, porticoDepth + 1.8, sandstoneTrim);
+  entabTrimTop.position.set(0, bodyBaseY + 12.18, 7.9);
+  opera.add(entabTrimTop);
+
+  // Triangular Classical Pediment above entablature
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-9.7, 0);
+  pedShape.lineTo(9.7, 0);
+  pedShape.lineTo(0, 3.35);
+  pedShape.closePath();
+  const pedGeo = new THREE.ExtrudeGeometry(pedShape, {
+    depth: 2.8,
+    bevelEnabled: false,
+  });
+  const pediment = new THREE.Mesh(pedGeo, sandstoneTrim);
+  pediment.position.set(0, bodyBaseY + 12.34, 6.6);
+  pediment.castShadow = true;
+  pediment.receiveShadow = true;
+  opera.add(pediment);
+
+  // Copper acroterion crest at pediment apex
+  const crest = new THREE.Mesh(
+    new THREE.ConeGeometry(0.65, 1.35, 6),
+    copperDome
+  );
+  crest.position.set(0, bodyBaseY + 16.3, 8.2);
+  opera.add(crest);
+
+  // Crisp frieze "OPERNHAUS CHEMNITZ" mounted cleanly on front entablature (exact 8:1 aspect!)
+  const friezeTex = createSignTexture(['OPERNHAUS CHEMNITZ'], {
+    width: 1024,
+    height: 128,
+    bg: '#2b241d',
+    fg: '#f8e6b8',
+    border: '#c9a658',
+    fontSize: 64,
+  });
+  const friezeFrame = makeBox(14.7, 2.02, 0.14, plinthStone);
+  friezeFrame.position.set(0, bodyBaseY + 10.92, 9.48);
+  opera.add(friezeFrame);
+
+  const friezeMesh = makeSignMesh(friezeTex, 14.4, 1.8, nightGlows, 1.35);
+  friezeMesh.position.set(0, bodyBaseY + 10.92, 9.57);
+  opera.add(friezeMesh);
+
+  group.add(opera);
+  // Keep collider behind z = -353.5 so players & friends walk freely onto all steps!
+  addCollider(colliders, -62, -361.0, 36.4, 15.0);
+}
+
+function buildStPetriKirche(
+  group: THREE.Group,
+  colliders: AABB[],
+  nightGlows: NightGlowRef[]
+): void {
+  const church = new THREE.Group();
+  church.position.set(-92, PLAZA_Y, -332);
+
+  const brick = stdMat(0x9b4f3a, 0.88, 0.02);
+  const brickDark = stdMat(0x7c3d2d, 0.9, 0.02);
+  const stoneTrim = stdMat(0xdfd3be, 0.84, 0.03);
+  const slate = stdMat(0x2f3842, 0.78, 0.12);
+  const gold = new THREE.MeshStandardMaterial({
+    color: 0xe6be4f,
+    emissive: 0xb4861e,
+    emissiveIntensity: 0.25,
+    roughness: 0.3,
+    metalness: 0.78,
+    flatShading: true,
+  });
+  const stainedWarm = makeGlowMat(
+    nightGlows,
+    0xd48b48,
+    0xffb85c,
+    1.95,
+    0.22,
+    0.24
+  );
+  const stainedRose = makeGlowMat(
+    nightGlows,
+    0xc9605e,
+    0xff8a65,
+    2.1,
+    0.28,
+    0.22
+  );
+
+  // Main nave (w=11 along X, d=24 along Z, h=14)
+  const navePlinth = makeBox(11.6, 1.4, 24.6, stoneTrim);
+  navePlinth.position.y = 0.7;
+  church.add(navePlinth);
+
+  const nave = makeBox(11.0, 14.0, 24.0, brick);
+  nave.position.y = 7.0;
+  church.add(nave);
+
+  // Steep Neo-Gothic pitched slate roof (ridge along Z)
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-5.8, 0);
+  gableShape.lineTo(5.8, 0);
+  gableShape.lineTo(0, 6.2);
+  gableShape.closePath();
+  const roofGeo = new THREE.ExtrudeGeometry(gableShape, {
+    depth: 24.6,
+    bevelEnabled: false,
+  });
+  const roof = new THREE.Mesh(roofGeo, slate);
+  roof.position.set(0, 13.8, -12.3);
+  roof.castShadow = true;
+  church.add(roof);
+
+  // Stepped Gothic buttresses along East (+X) front and West (-X) flank
+  for (const bz of [-10.8, -5.8, 5.8, 10.8]) {
+    const bLower = makeBox(1.2, 7.6, 1.1, brickDark);
+    bLower.position.set(5.8, 3.8, bz);
+    church.add(bLower);
+    const bCap = makeBox(1.4, 0.35, 1.3, stoneTrim);
+    bCap.position.set(5.8, 7.7, bz);
+    church.add(bCap);
+    const bUpper = makeBox(0.85, 5.6, 0.85, brickDark);
+    bUpper.position.set(5.65, 10.5, bz);
+    church.add(bUpper);
+    const spirelet = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.1, 4), stoneTrim);
+    spirelet.rotation.y = Math.PI / 4;
+    spirelet.position.set(5.65, 14.3, bz);
+    church.add(spirelet);
+  }
+
+  // Tall pointed-arch stained glass windows on east facade wings
+  for (const wz of [-8.3, 8.3]) {
+    const win = makeArchedWindow(1.8, 5.8, stainedWarm, stoneTrim, '+X');
+    win.position.set(5.55, 5.0, wz);
+    church.add(win);
+  }
+
+  // Projecting front Neo-Gothic clock/bell tower facing +X onto Theaterplatz
+  const tower = makeBox(6.8, 21.0, 6.8, brick);
+  tower.position.set(3.2, 10.5, 0);
+  church.add(tower);
+
+  const towerCornice = makeBox(7.4, 0.75, 7.4, stoneTrim);
+  towerCornice.position.set(3.2, 21.1, 0);
+  church.add(towerCornice);
+
+  // Corner pinnacles framing the octagonal spire base
+  for (const px of [-3.1, 3.1]) {
+    for (const pz of [-3.1, 3.1]) {
+      const pin = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.4, 4), stoneTrim);
+      pin.rotation.y = Math.PI / 4;
+      pin.position.set(3.2 + px, 23.1, pz);
+      pin.castShadow = true;
+      church.add(pin);
+    }
+  }
+
+  // Soaring slender octagonal dark-slate spire reaching ~38m tall!
+  const belfry = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.65, 3.15, 3.6, 8),
+    stoneTrim
+  );
+  belfry.position.set(3.2, 23.2, 0);
+  belfry.castShadow = true;
+  church.add(belfry);
+
+  const spire = new THREE.Mesh(
+    new THREE.ConeGeometry(2.55, 11.4, 8),
+    slate
+  );
+  spire.position.set(3.2, 30.7, 0);
+  spire.castShadow = true;
+  church.add(spire);
+
+  // Golden orb & cross finial (top ~38.0m)
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), gold);
+  orb.position.set(3.2, 36.4, 0);
+  church.add(orb);
+
+  const crossV = makeBox(0.18, 1.85, 0.18, gold, false, false);
+  crossV.position.set(3.2, 37.35, 0);
+  church.add(crossV);
+  const crossH = makeBox(0.18, 0.18, 1.05, gold, false, false);
+  crossH.position.set(3.2, 37.65, 0);
+  church.add(crossH);
+
+  // Arched Gothic portal doorway on +X tower face
+  const portalFrame = makeBox(0.85, 5.4, 4.4, stoneTrim);
+  portalFrame.position.set(6.55, 2.7, 0);
+  church.add(portalFrame);
+
+  const doorDark = stdMat(0x3a261c, 0.85, 0.08);
+  const door = makeBox(0.28, 4.2, 2.4, doorDark);
+  door.position.set(6.92, 2.1, 0);
+  church.add(door);
+
+  // Glowing circular Rose Window above the arched doorway
+  const roseRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.75, 0.24, 8, 20),
+    stoneTrim
+  );
+  roseRing.rotation.y = Math.PI / 2;
+  roseRing.position.set(6.66, 9.6, 0);
+  church.add(roseRing);
+
+  const roseGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.62, 1.62, 0.16, 16),
+    stainedRose
+  );
+  roseGlass.rotation.z = Math.PI / 2;
+  roseGlass.position.set(6.62, 9.6, 0);
+  church.add(roseGlass);
+
+  // Gothic radial tracery spokes inside the rose window
+  for (let i = 0; i < 4; i++) {
+    const spoke = makeBox(0.24, 3.2, 0.12, stoneTrim, false, false);
+    spoke.position.set(6.68, 9.6, 0);
+    spoke.rotation.x = (i / 4) * Math.PI;
+    church.add(spoke);
+  }
+
+  // Tall belfry lancet louvers
+  for (const lz of [-1.2, 1.2]) {
+    const lancet = makeArchedWindow(0.95, 3.4, stainedWarm, stoneTrim, '+X');
+    lancet.position.set(6.64, 14.5, lz);
+    church.add(lancet);
+  }
+
+  // Crisp plaque "ST.-PETRI-KIRCHE • 1888" (exact 6:1 aspect ratio!)
+  const plaqueTex = createSignTexture(['ST.-PETRI-KIRCHE • 1888'], {
+    width: 768,
+    height: 128,
+    bg: '#2c1e19',
+    fg: '#f7ebd2',
+    border: '#d4af37',
+    fontSize: 48,
+  });
+  const plaqueBacking = makeBox(0.14, 0.94, 4.96, stoneTrim);
+  plaqueBacking.position.set(6.66, 6.25, 0);
+  church.add(plaqueBacking);
+
+  const plaque = makeSignMesh(plaqueTex, 4.8, 0.8, nightGlows, 0.88);
+  plaque.position.set(6.75, 6.25, 0);
+  plaque.rotation.y = Math.PI / 2;
+  church.add(plaque);
+
+  // Shallow front granite entry steps
+  const entryStep = makeBox(1.8, 0.24, 5.2, stoneTrim);
+  entryStep.position.set(7.2, 0.12, 0);
+  church.add(entryStep);
+
+  group.add(church);
+  addCollider(colliders, -91.6, -332, 12.2, 24.4);
+}
+
+function buildKunstsammlungen(
+  group: THREE.Group,
+  colliders: AABB[],
+  nightGlows: NightGlowRef[]
+): void {
+  const museum = new THREE.Group();
+  museum.position.set(-62, PLAZA_Y, -301);
+
+  const paleStone = stdMat(0xeae3d5, 0.84, 0.03);
+  const trimStone = stdMat(0xf5f0e6, 0.8, 0.03);
+  const baseStone = stdMat(0xc5baa8, 0.88, 0.02);
+  const roofSlate = stdMat(0x525d66, 0.82, 0.08);
+  const galleryGlow = makeGlowMat(
+    nightGlows,
+    0x7c909e,
+    0xffe1a6,
+    1.75,
+    0.14,
+    0.25
+  );
+
+  // Main symmetrical Neoclassical palace (w=34, h=13, d=13) facing -Z
+  const plinth = makeBox(34.8, 1.8, 13.6, baseStone);
+  plinth.position.y = 0.9;
+  museum.add(plinth);
+
+  const body = makeBox(34, 13, 13, paleStone);
+  body.position.y = 6.5;
+  museum.add(body);
+
+  // Cornice, frieze & rooftop balustrade parapet
+  const cornice = makeBox(35.0, 0.6, 14.0, trimStone);
+  cornice.position.y = 13.0;
+  museum.add(cornice);
+
+  const parapet = makeBox(34.2, 1.0, 13.2, baseStone);
+  parapet.position.y = 13.7;
+  museum.add(parapet);
+
+  const skylight = makeBox(18.0, 1.1, 6.2, roofSlate);
+  skylight.position.y = 14.5;
+  museum.add(skylight);
+
+  // Front steps descending toward -Z (into plaza edge)
+  for (let i = 0; i < 3; i++) {
+    const h = 0.22 * (3 - i);
+    const step = makeBox(14.5, h, 0.72, i % 2 === 0 ? baseStone : trimStone);
+    step.position.set(0, h / 2, -6.9 - i * 0.66);
+    museum.add(step);
+  }
+
+  // Symmetrical projecting colonnaded portico facing -Z
+  const colXs = [-6.2, -3.72, -1.24, 1.24, 3.72, 6.2];
+  for (const cx of colXs) {
+    const col = makeClassicalColumn(8.8, 0.44, trimStone, paleStone);
+    col.position.set(cx, 0.66, -7.2);
+    museum.add(col);
+  }
+
+  // Portico entablature & clean frieze plaque
+  const entab = makeBox(15.6, 2.2, 2.2, paleStone);
+  entab.position.set(0, 10.55, -7.0);
+  museum.add(entab);
+
+  const entabCap = makeBox(16.2, 0.34, 2.6, trimStone);
+  entabCap.position.set(0, 11.78, -7.0);
+  museum.add(entabCap);
+
+  // Crisp frieze "KUNSTSAMMLUNGEN CHEMNITZ" (exact 8:1 aspect ratio!)
+  const friezeTex = createSignTexture(['KUNSTSAMMLUNGEN CHEMNITZ'], {
+    width: 1024,
+    height: 128,
+    bg: '#f2ece0',
+    fg: '#1e293b',
+    border: '#7c7060',
+    fontSize: 52,
+  });
+  const friezeMesh = makeSignMesh(friezeTex, 14.4, 1.8, nightGlows, 0.75);
+  friezeMesh.position.set(0, 10.55, -8.14);
+  friezeMesh.rotation.y = Math.PI;
+  museum.add(friezeMesh);
+
+  // Pediment above museum portico
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-7.9, 0);
+  pedShape.lineTo(7.9, 0);
+  pedShape.lineTo(0, 2.4);
+  pedShape.closePath();
+  const pedGeo = new THREE.ExtrudeGeometry(pedShape, {
+    depth: 2.3,
+    bevelEnabled: false,
+  });
+  const pediment = new THREE.Mesh(pedGeo, trimStone);
+  pediment.position.set(0, 11.95, -8.1);
+  pediment.castShadow = true;
+  museum.add(pediment);
+
+  // Tall glowing gallery windows flanking the portico symmetrically
+  for (const wx of [-14.0, -10.4, 10.4, 14.0]) {
+    const win = makeArchedWindow(1.9, 5.2, galleryGlow, trimStone, '-Z');
+    win.position.set(wx, 4.2, -6.54);
+    museum.add(win);
+  }
+  // Central glowing museum entry doors behind columns
+  for (const dx of [-3.0, 0, 3.0]) {
+    const door = makeArchedWindow(1.9, 4.6, galleryGlow, trimStone, '-Z');
+    door.position.set(dx, 1.3, -6.54);
+    museum.add(door);
+  }
+
+  group.add(museum);
+  addCollider(colliders, -62, -300.6, 34.6, 13.8);
+}
+
+function buildHotelChemnitzerHof(
+  group: THREE.Group,
+  colliders: AABB[],
+  nightGlows: NightGlowRef[]
+): void {
+  const hotel = new THREE.Group();
+  hotel.position.set(-36, PLAZA_Y, -354);
+
+  const bauhausStone = stdMat(0xe6dfd2, 0.82, 0.03);
+  const spandrel = stdMat(0xcac1b0, 0.86, 0.04);
+  const darkMetal = stdMat(0x2f363e, 0.52, 0.48);
+  const ribbonGlass = makeGlowMat(
+    nightGlows,
+    0x6e8596,
+    0xffd78c,
+    1.55,
+    0.1,
+    0.22
+  );
+  const soffitGlow = makeGlowMat(
+    nightGlows,
+    0xfff3cf,
+    0xffcc6b,
+    2.2,
+    0.28,
+    0.2
+  );
+
+  // Sleek 1930s Bauhaus / Neue Sachlichkeit pale-stone cubic facade (w=10, h=13.5, d=14)
+  const main = makeBox(10.0, 13.5, 14.0, bauhausStone);
+  main.position.y = 6.75;
+  hotel.add(main);
+
+  // Crisp flat roof parapet + penthouse stair core
+  const parapet = makeBox(10.35, 0.55, 14.35, spandrel);
+  parapet.position.y = 13.6;
+  hotel.add(parapet);
+
+  const stairCore = makeBox(4.2, 2.1, 4.6, bauhausStone);
+  stairCore.position.set(1.6, 14.7, -2.5);
+  hotel.add(stairCore);
+
+  // Horizontal ribbon glass bands wrapping cleanly around -X and +Z corners
+  for (const fy of [4.8, 7.6, 10.4]) {
+    const bandX = makeBox(0.16, 1.45, 12.2, ribbonGlass, false, false);
+    bandX.position.set(-5.02, fy, 0.3);
+    hotel.add(bandX);
+
+    const bandZ = makeBox(8.4, 1.45, 0.16, ribbonGlass, false, false);
+    bandZ.position.set(-0.2, fy, 7.02);
+    hotel.add(bandZ);
+
+    // Crisp horizontal Bauhaus ledge beneath each ribbon
+    const ledgeX = makeBox(0.32, 0.22, 12.6, spandrel, false, false);
+    ledgeX.position.set(-5.08, fy - 0.8, 0.3);
+    hotel.add(ledgeX);
+    const ledgeZ = makeBox(8.8, 0.22, 0.32, spandrel, false, false);
+    ledgeZ.position.set(-0.2, fy - 0.8, 7.08);
+    hotel.add(ledgeZ);
+  }
+
+  // Ground-floor lobby glazing & corner entrance canopy (-X / +Z corner)
+  const lobbyX = makeBox(0.16, 2.75, 7.4, ribbonGlass, false, false);
+  lobbyX.position.set(-5.02, 1.45, 2.6);
+  hotel.add(lobbyX);
+  const lobbyZ = makeBox(5.6, 2.75, 0.16, ribbonGlass, false, false);
+  lobbyZ.position.set(-2.2, 1.45, 7.02);
+  hotel.add(lobbyZ);
+
+  const canopy = makeBox(4.8, 0.32, 5.2, darkMetal);
+  canopy.position.set(-4.2, 3.2, 6.2);
+  hotel.add(canopy);
+  const soffit = makeBox(4.0, 0.08, 4.4, soffitGlow, false, false);
+  soffit.position.set(-4.2, 3.01, 6.2);
+  hotel.add(soffit);
+
+  // Crisp sign "HOTEL CHEMNITZER HOF" (exact 6:1 aspect ratio!)
+  const hotelTex = createSignTexture(['HOTEL CHEMNITZER HOF'], {
+    width: 768,
+    height: 128,
+    bg: '#1f2937',
+    fg: '#f8fafc',
+    border: '#d4af37',
+    fontSize: 46,
+  });
+  const signW = 6.0;
+  const signH = 1.0;
+
+  // Facing -X onto Theaterplatz
+  const backW = makeBox(0.14, signH + 0.16, signW + 0.16, darkMetal);
+  backW.position.set(-5.08, 12.45, 0);
+  hotel.add(backW);
+  const signWMesh = makeSignMesh(hotelTex, signW, signH, nightGlows, 0.94);
+  signWMesh.position.set(-5.17, 12.45, 0);
+  signWMesh.rotation.y = -Math.PI / 2;
+  hotel.add(signWMesh);
+
+  // Facing +Z toward the connecting promenade
+  const backS = makeBox(signW + 0.16, signH + 0.16, 0.14, darkMetal);
+  backS.position.set(0, 12.45, 7.08);
+  hotel.add(backS);
+  const signSMesh = makeSignMesh(hotelTex, signW, signH, nightGlows, 0.94);
+  signSMesh.position.set(0, 12.45, 7.17);
+  hotel.add(signSMesh);
+
+  group.add(hotel);
+  addCollider(colliders, -36, -354, 10.4, 14.4);
+}
+
+interface FountainArc {
+  droplets: THREE.Mesh[];
+  angle: number;
+  phaseOffset: number;
+}
+
+function buildFountain(
+  group: THREE.Group,
+  colliders: AABB[]
+): { update: (elapsed: number) => void } {
+  const f = new THREE.Group();
+  f.position.set(FOUNTAIN_X, PLAZA_Y, FOUNTAIN_Z);
+
+  const granite = stdMat(0xbdb7ac, 0.85, 0.04);
+  const graniteDark = stdMat(0x8c867c, 0.88, 0.04);
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x3b9ec9,
+    emissive: 0x165e82,
+    emissiveIntensity: 0.25,
+    roughness: 0.18,
+    metalness: 0.22,
+    transparent: true,
+    opacity: 0.88,
+    flatShading: true,
+  });
+  const sprayMat = new THREE.MeshStandardMaterial({
+    color: 0xdff6ff,
+    emissive: 0x8be0ff,
+    emissiveIntensity: 0.45,
+    roughness: 0.15,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.86,
+    flatShading: true,
+  });
+
+  // Outer basin rim (r = 2.3m)
+  const floor = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.26, 2.32, 0.28, 24),
+    graniteDark
+  );
+  floor.position.y = 0.14;
+  floor.receiveShadow = true;
+  f.add(floor);
+
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(2.14, 0.22, 8, 28),
+    granite
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.62;
+  rim.castShadow = true;
+  rim.receiveShadow = true;
+  f.add(rim);
+
+  const wall = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.28, 2.28, 0.62, 24, 1, true),
+    granite
+  );
+  wall.position.y = 0.31;
+  wall.castShadow = true;
+  f.add(wall);
+
+  // Shimmering blue water disc
+  const waterDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(2.06, 24),
+    waterMat
+  );
+  waterDisc.rotation.x = -Math.PI / 2;
+  waterDisc.position.y = 0.56;
+  f.add(waterDisc);
+
+  // Subtle concentric ripple ring on water surface
+  const rippleMat = new THREE.MeshBasicMaterial({
+    color: 0xcff3ff,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+  });
+  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.08, 24), rippleMat);
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = 0.58;
+  f.add(ripple);
+
+  // Central pedestal, upper bowl & nozzle finial
+  const ped = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.52, 1.25, 10),
+    graniteDark
+  );
+  ped.position.y = 0.9;
+  ped.castShadow = true;
+  f.add(ped);
+
+  const upperBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.92, 0.4, 0.28, 12),
+    granite
+  );
+  upperBowl.position.y = 1.56;
+  upperBowl.castShadow = true;
+  f.add(upperBowl);
+
+  const upperWater = new THREE.Mesh(
+    new THREE.CircleGeometry(0.8, 14),
+    waterMat
+  );
+  upperWater.rotation.x = -Math.PI / 2;
+  upperWater.position.y = 1.71;
+  f.add(upperWater);
+
+  const nozzle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.2, 0.65, 8),
+    graniteDark
+  );
+  nozzle.position.y = 1.98;
+  f.add(nozzle);
+
+  // 6 animated low-poly sparkling water arc streams
+  const arcs: FountainArc[] = [];
+  const dropGeo = new THREE.IcosahedronGeometry(0.085, 0);
+  const beadsPerArc = 7;
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2;
+    const droplets: THREE.Mesh[] = [];
+    for (let b = 0; b < beadsPerArc; b++) {
+      const m = new THREE.Mesh(dropGeo, sprayMat);
+      f.add(m);
+      droplets.push(m);
+    }
+    arcs.push({ droplets, angle, phaseOffset: i * 0.17 });
+  }
+
+  group.add(f);
+  addCollider(colliders, FOUNTAIN_X, FOUNTAIN_Z, 4.4, 4.4, 1.3);
+
+  const update = (elapsed: number) => {
+    const rippleScale = 0.85 + ((elapsed * 0.65) % 1.0) * 0.95;
+    ripple.scale.set(rippleScale, rippleScale, 1);
+    rippleMat.opacity = Math.max(0.08, 0.48 * (1 - ((elapsed * 0.65) % 1.0)));
+
+    for (const arc of arcs) {
+      const cosA = Math.cos(arc.angle);
+      const sinA = Math.sin(arc.angle);
+      for (let b = 0; b < arc.droplets.length; b++) {
+        const t = (b / arc.droplets.length + elapsed * 1.15 + arc.phaseOffset) % 1;
+        const r = 0.1 + t * 1.55;
+        const y = 2.28 + Math.sin(t * Math.PI) * 0.92 - t * 1.72;
+        const drop = arc.droplets[b];
+        drop.position.set(cosA * r, y, sinA * r);
+        const s = 0.68 + Math.sin(t * Math.PI) * 0.55;
+        drop.scale.setScalar(s);
+      }
+    }
+  };
+
+  return { update };
+}
+
+function buildCafeTerrace(
+  group: THREE.Group,
+  nightGlows: NightGlowRef[]
+): void {
+  const cafe = new THREE.Group();
+  const metal = stdMat(0x2d333b, 0.55, 0.5);
+  const wood = stdMat(0x9a6d45, 0.84, 0.02);
+  const cream = stdMat(0xf4eee0, 0.78, 0.02);
+  const burgundy = stdMat(0x7c2d36, 0.78, 0.02);
+  const tableTopMat = stdMat(0xede6d9, 0.72, 0.04);
+  const cupMat = stdMat(0xffffff, 0.6, 0.05);
+  const bulbMat = makeGlowMat(
+    nightGlows,
+    0xfff3c4,
+    0xffc75f,
+    2.7,
+    0.3,
+    0.18
+  );
+
+  // 4 bistro tables neatly positioned so friendSpots.cafe & roam stay wide clear
+  const tables: [number, number, boolean][] = [
+    [-47.2, -324.6, true],
+    [-44.2, -324.6, false],
+    [-47.2, -317.4, false],
+    [-44.2, -317.4, true],
+  ];
+
+  for (const [tx, tz, isCream] of tables) {
+    const tGroup = new THREE.Group();
+    tGroup.position.set(tx, PLAZA_Y, tz);
+
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.36, 0.06, 8),
+      metal
+    );
+    base.position.y = 0.03;
+    tGroup.add(base);
+
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 0.74, 8),
+      metal
+    );
+    stem.position.y = 0.39;
+    tGroup.add(stem);
+
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.62, 0.06, 12),
+      tableTopMat
+    );
+    top.position.y = 0.76;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    tGroup.add(top);
+
+    // Tiny coffee cups on the bistro table
+    for (const cx of [-0.18, 0.2]) {
+      const cup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.035, 0.09, 6),
+        cupMat
+      );
+      cup.position.set(cx, 0.835, cx * 0.4);
+      tGroup.add(cup);
+    }
+
+    // Umbrella pole & octagonal canopy
+    const uPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.04, 2.55, 6),
+      metal
+    );
+    uPole.position.y = 1.28;
+    uPole.castShadow = true;
+    tGroup.add(uPole);
+
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(1.42, 0.52, 8),
+      isCream ? cream : burgundy
+    );
+    canopy.position.y = 2.52;
+    canopy.castShadow = true;
+    tGroup.add(canopy);
+
+    // 2 cozy wooden chairs facing the table
+    for (const dir of [-1, 1]) {
+      const ch = new THREE.Group();
+      ch.position.set(dir * 0.88, 0, 0);
+      ch.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+
+      const seat = makeBox(0.42, 0.06, 0.4, wood);
+      seat.position.y = 0.44;
+      ch.add(seat);
+
+      const back = makeBox(0.42, 0.38, 0.05, wood);
+      back.position.set(0, 0.68, -0.18);
+      ch.add(back);
+
+      for (const lx of [-0.16, 0.16]) {
+        const legF = makeBox(0.04, 0.44, 0.04, metal);
+        legF.position.set(lx, 0.22, 0.15);
+        ch.add(legF);
+        const legB = makeBox(0.04, 0.84, 0.04, metal);
+        legB.position.set(lx, 0.42, -0.16);
+        ch.add(legB);
+      }
+      tGroup.add(ch);
+    }
+
+    cafe.add(tGroup);
+  }
+
+  // Warm overhead festoon string lights anchored to 4 wrought-iron corner poles
+  const corners: [number, number][] = [
+    [-49.5, -326.0],
+    [-42.6, -326.0],
+    [-49.5, -315.4],
+    [-42.6, -315.4],
+  ];
+  const poleTopY = 3.65;
+  for (const [px, pz] of corners) {
+    const p = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.065, poleTopY, 6),
+      metal
+    );
+    p.position.set(px, PLAZA_Y + poleTopY / 2, pz);
+    p.castShadow = true;
+    cafe.add(p);
+  }
+
+  const spans: [[number, number], [number, number]][] = [
+    [corners[0], corners[1]],
+    [corners[2], corners[3]],
+    [corners[0], corners[2]],
+    [corners[1], corners[3]],
+    [corners[0], corners[3]],
+    [corners[1], corners[2]],
+  ];
+  const bulbGeo = new THREE.IcosahedronGeometry(0.075, 0);
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0x26292e });
+  for (const [[x1, z1], [x2, z2]] of spans) {
+    const pts: THREE.Vector3[] = [];
+    const count = 8;
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const sag = Math.sin(t * Math.PI) * 0.48;
+      pts.push(
+        new THREE.Vector3(
+          x1 + (x2 - x1) * t,
+          PLAZA_Y + poleTopY - 0.1 - sag,
+          z1 + (z2 - z1) * t
+        )
+      );
+      if (i > 0 && i < count) {
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        bulb.position.copy(pts[i]);
+        bulb.position.y -= 0.08;
+        cafe.add(bulb);
+      }
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const wire = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 10, 0.015, 4, false),
+      wireMat
+    );
+    cafe.add(wire);
+  }
+
+  group.add(cafe);
+}
+
+export function buildTheaterplatz(): TheaterplatzData {
+  const group = new THREE.Group();
+  const colliders: AABB[] = [];
+  const nightGlows: NightGlowRef[] = [];
+  const center = new THREE.Vector3(-62, PLAZA_Y, -332);
+
+  // 1) Paving & Connecting Promenade
+  buildPavingAndPromenade(group);
+
+  // 2) Crisp Plaza Signboard at (-24, 0.16, -325.2) facing +X
+  group.add(buildPlazaSignboard(nightGlows));
+
+  // 3) 4 Authentic Chemnitz Theaterplatz Landmarks
+  buildOpernhaus(group, colliders, nightGlows);
+  buildStPetriKirche(group, colliders, nightGlows);
+  buildKunstsammlungen(group, colliders, nightGlows);
+  buildHotelChemnitzerHof(group, colliders, nightGlows);
+
+  // 4) Central Fountain & Animated Water Arcs
+  const fountain = buildFountain(group, colliders);
+
+  // 5) Cozy European Café Terrace with Warm String Lights
+  buildCafeTerrace(group, nightGlows);
+
+  // 6) Wrought-iron globe streetlamps (promenade + square perimeter, clear of Opera photo sightline!)
+  const lampCoords: [number, number][] = [
+    // Connecting promenade
+    [-14.5, -337.1],
+    [-24.0, -337.1],
+    [-33.0, -337.1],
+    [-14.5, -326.9],
+    [-33.0, -326.9],
+    // Grand square perimeter (kept outside x ∈ [-72, -52], z ∈ [-352, -328])
+    [-78.5, -348.5],
+    [-45.5, -346.5],
+    [-81.5, -336.5],
+    [-81.5, -320.5],
+    [-40.5, -338.5],
+    [-40.5, -315.0],
+    [-74.5, -311.5],
+    [-49.5, -311.5],
+  ];
+  for (const [lx, lz] of lampCoords) {
+    group.add(makeEuropeanLamp(nightGlows, lx, PLAZA_Y, lz));
+  }
+
+  // 7) Ornamental linden trees in granite planters (clear of sightline & formations)
+  const planters: [number, number, number, number][] = [
+    [-18.5, -337.2, 0.92, 1],
+    [-28.5, -337.2, 0.96, 3],
+    [-18.5, -326.8, 0.95, 3],
+    [-29.5, -326.8, 0.92, 1],
+    // Square corners
+    [-80.5, -350.5, 1.08, 1],
+    [-44.5, -349.5, 1.04, 3],
+    [-80.5, -313.5, 1.1, 0],
+    [-41.0, -311.5, 1.02, 1],
+  ];
+  for (const [px, pz, sc, variant] of planters) {
+    group.add(makeGranitePlanterTree(px, PLAZA_Y, pz, sc, variant));
+    addCollider(colliders, px, pz, 2.0, 2.0, 1.1);
+  }
+
+  // 8) European plaza benches around the square edges
+  group.add(makeBench(-74.0, PLAZA_Y, -327.0, Math.PI / 2));
+  group.add(makeBench(-71.0, PLAZA_Y, -313.0, 0));
+  group.add(makeBench(-53.0, PLAZA_Y, -312.5, 0));
+  group.add(makeBench(-39.5, PLAZA_Y, -334.0, -Math.PI / 2));
+
+  // 9) Exact Friend Formation Anchors
+  // Indices 0..9 = [Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi, Mizan]
+  // Convention: characters face local -Z, so yaw = Math.PI faces +Z (toward photo camera).
+  const gY = (x: number, z: number) => getTheaterplatzGroundHeight(x, z) ?? PLAZA_Y;
+
+  const siamPhotoSpot: FriendAnchor = {
+    pos: new THREE.Vector3(-62.0, gY(-62.0, -347.2), -347.2),
+    yaw: Math.PI,
+  };
+
+  const photoSpots: FriendAnchor[] = [
+    // 0 Anas (back row)
+    { pos: new THREE.Vector3(-67.8, gY(-67.8, -349.8), -349.8), yaw: Math.PI },
+    // 1 Sooha (back row, beside Anas)
+    { pos: new THREE.Vector3(-65.4, gY(-65.4, -349.8), -349.8), yaw: Math.PI },
+    // 2 Jannatul (front row)
+    { pos: new THREE.Vector3(-64.5, gY(-64.5, -347.2), -347.2), yaw: Math.PI },
+    // 3 Aurpy (front row)
+    { pos: new THREE.Vector3(-67.0, gY(-67.0, -347.2), -347.2), yaw: Math.PI },
+    // 4 Rajeet (back row center)
+    { pos: new THREE.Vector3(-62.0, gY(-62.0, -349.8), -349.8), yaw: Math.PI },
+    // 5 Shakil (back row)
+    { pos: new THREE.Vector3(-58.6, gY(-58.6, -349.8), -349.8), yaw: Math.PI },
+    // 6 Swapnil (back row)
+    { pos: new THREE.Vector3(-56.2, gY(-56.2, -349.8), -349.8), yaw: Math.PI },
+    // 7 Jobayer (front row)
+    { pos: new THREE.Vector3(-57.0, gY(-57.0, -347.2), -347.2), yaw: Math.PI },
+    // 8 Mahi (front row)
+    { pos: new THREE.Vector3(-59.5, gY(-59.5, -347.2), -347.2), yaw: Math.PI },
+    // 9 Mizan (front row)
+    { pos: new THREE.Vector3(-54.5, gY(-54.5, -347.2), -347.2), yaw: Math.PI },
+  ];
+
+  // Tight café circle centered at (-54.5, 0.16, -320.5) radius 4.2m (clear of fountain & tables!)
+  const cafeCX = -54.5;
+  const cafeCZ = -320.5;
+  const cafeR = 4.2;
+  const siamCafeSpot: FriendAnchor = {
+    pos: new THREE.Vector3(cafeCX, PLAZA_Y, cafeCZ + cafeR),
+    yaw: 0, // faces -Z toward circle center
+  };
+  const cafeSpots: FriendAnchor[] = Array.from({ length: 10 }, (_, i) => {
+    const theta = ((i + 1) / 11) * Math.PI * 2;
+    const x = cafeCX + Math.sin(theta) * cafeR;
+    const z = cafeCZ + Math.cos(theta) * cafeR;
+    const yaw = Math.atan2(-(cafeCX - x), -(cafeCZ - z));
+    return {
+      pos: new THREE.Vector3(x, PLAZA_Y, z),
+      yaw,
+      activity: i % 3 === 0 ? 'coffee' : 'chat',
+    };
+  });
+
+  // Lively spread around Theaterplatz within ~12m of the fountain
+  const roamSpots: FriendAnchor[] = [
+    // 0 Anas & 1 Sooha together near the Opernhaus steps
+    { pos: new THREE.Vector3(-64.4, PLAZA_Y, -341.2), yaw: 2.6, activity: 'teach' },
+    { pos: new THREE.Vector3(-62.6, PLAZA_Y, -341.2), yaw: -2.6, activity: 'couple' },
+    // 2 Jannatul at café
+    { pos: new THREE.Vector3(-50.5, PLAZA_Y, -323.0), yaw: 1.4, activity: 'coffee' },
+    // 3 Aurpy west of fountain
+    { pos: new THREE.Vector3(-67.5, PLAZA_Y, -331.5), yaw: 2.1, activity: 'chat' },
+    // 4 Rajeet northeast of fountain
+    { pos: new THREE.Vector3(-57.0, PLAZA_Y, -333.8), yaw: 0.4, activity: 'tech' },
+    // 5 Shakil southwest of fountain
+    { pos: new THREE.Vector3(-68.2, PLAZA_Y, -324.5), yaw: 1.2, activity: 'coffee' },
+    // 6 Swapnil south of fountain
+    { pos: new THREE.Vector3(-58.8, PLAZA_Y, -321.5), yaw: -2.2, activity: 'music' },
+    // 7 Jobayer south-southwest with camera facing Opera
+    { pos: new THREE.Vector3(-63.8, PLAZA_Y, -320.2), yaw: Math.PI, activity: 'camera' },
+    // 8 Mahi at café chatting with Jannatul
+    { pos: new THREE.Vector3(-48.8, PLAZA_Y, -323.0), yaw: -1.4, activity: 'chat' },
+    // 9 Mizan east of fountain
+    { pos: new THREE.Vector3(-55.0, PLAZA_Y, -326.8), yaw: -1.6, activity: 'chat' },
+  ];
+
+  const friendSpots: Record<ReunionFormation, FriendAnchor[]> = {
+    photo: photoSpots,
+    cafe: cafeSpots,
+    roam: roamSpots,
+  };
+
+  const update = (_dt: number, elapsed: number, _isNight: boolean) => {
+    fountain.update(elapsed);
+  };
+
+  return {
+    group,
+    center,
+    photoCameraPos: { yaw: 0, pitch: 0.11, dist: 19.0 },
+    siamPhotoSpot,
+    siamCafeSpot,
+    friendSpots,
+    colliders,
+    nightGlows,
+    getGroundHeight: getTheaterplatzGroundHeight,
+    update,
+  };
+}
