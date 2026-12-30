@@ -512,6 +512,8 @@ interface MingleGroup {
   center: THREE.Vector3;
   memberIndices: number[]; // 2, 3, or 4 friends
   listenCooldown: number;
+  includingPlayer: boolean;
+  playerAngle: number;
 }
 
 const HUDDLE_SPOTS: Array<[number, number]> = [
@@ -536,6 +538,13 @@ const GROUP_CHIME_INS: string[] = [
   'Facts! Someone tell Siam to come over and hear this!',
   'I swear this crew turns every square into our uni canteen!',
   'Ten out of ten vibes — nobody look at flight tickets yet!',
+];
+
+const GROUP_WELCOME_SIAM: string[] = [
+  'Siam! Step right in, bro — we just saved you a spot in the circle!',
+  'Hey Siam, come join! We were literally just talking about uni days!',
+  'Slide in, Siam! Perfect timing — we need your vote on this!',
+  'Make room for the Chemnitz tour guide! Glad you joined us, bro!',
 ];
 
 const GROUP_CHEER_TOASTS: Array<{ name: string; text: string }> = [
@@ -1350,8 +1359,10 @@ export function createTheaterplatzFriends(
   let playerApproachToastCooldown = 0;
   let pairDialogueCursor = 0;
   let groupChimeCursor = 0;
+  let welcomeCursor = 0;
   let mingleGroups: MingleGroup[] = [];
   let groupHopTimer = 8.5;
+  const lastPlayerPos = new THREE.Vector3(-62, 0.16, -333.5);
 
   const friends: FriendEntity[] = FRIEND_PROFILES.map((profile, idx) => {
     const anchor = getAnchorFor('cafe', idx);
@@ -1374,22 +1385,76 @@ export function createTheaterplatzFriends(
     friend.nameBadge.position.y = SEATED_BADGE_Y;
   };
 
+  const clampSlotOutsideObstacles = (sx: number, sz: number): [number, number] => {
+    let x = sx;
+    let z = sz;
+    const fx = x - FOUNTAIN_X;
+    const fz = z - FOUNTAIN_Z;
+    const fDist = Math.hypot(fx, fz);
+    const minF = FOUNTAIN_SAFE_RADIUS + 0.25;
+    if (fDist < minF && fDist > 1e-4) {
+      x = FOUNTAIN_X + (fx / fDist) * minF;
+      z = FOUNTAIN_Z + (fz / fDist) * minF;
+    }
+    if (isInsideTableBox(x, z, 0.1)) {
+      const distN = Math.abs(z - TABLE_MIN_Z);
+      const distS = Math.abs(TABLE_MAX_Z - z);
+      const distW = Math.abs(x - TABLE_MIN_X);
+      const distE = Math.abs(TABLE_MAX_X - x);
+      const minD = Math.min(distN, distS, distW, distE);
+      if (minD === distN) z = TABLE_MIN_Z - 0.25;
+      else if (minD === distS) z = TABLE_MAX_Z + 0.25;
+      else if (minD === distW) x = TABLE_MIN_X - 0.25;
+      else x = TABLE_MAX_X + 0.25;
+    }
+    return [x, z];
+  };
+
   const assignGroupSlots = (grp: MingleGroup, snap: boolean) => {
     const n = grp.memberIndices.length;
-    const radius = n === 2 ? 0.85 : n === 3 ? 1.1 : 1.3;
-    const baseAngle = grp.id * 0.7;
+    const twoPi = Math.PI * 2;
+    let slotAngles: number[];
+    let orderedMembers: number[];
+    let radius: number;
+
+    if (grp.includingPlayer) {
+      // Open slot 0 at grp.playerAngle for Siam and expand comfortably!
+      const total = n + 1;
+      radius = n === 2 ? 1.2 : n === 3 ? 1.4 : 1.56;
+      slotAngles = [];
+      for (let k = 0; k < n; k++) {
+        slotAngles.push(grp.playerAngle + ((k + 1) / total) * twoPi);
+      }
+      orderedMembers = grp.memberIndices.slice().sort((ia, ib) => {
+        const fa = friends[ia];
+        const fb = friends[ib];
+        const angA = ((Math.atan2(fa.pos.z - grp.center.z, fa.pos.x - grp.center.x) - grp.playerAngle) % twoPi + twoPi) % twoPi;
+        const angB = ((Math.atan2(fb.pos.z - grp.center.z, fb.pos.x - grp.center.x) - grp.playerAngle) % twoPi + twoPi) % twoPi;
+        return angA - angB;
+      });
+    } else {
+      radius = n === 2 ? 0.85 : n === 3 ? 1.1 : 1.3;
+      const baseAngle = grp.id * 0.7;
+      slotAngles = [];
+      for (let k = 0; k < n; k++) {
+        slotAngles.push(baseAngle + (k / n) * twoPi);
+      }
+      orderedMembers = grp.memberIndices;
+    }
+
     for (let i = 0; i < n; i++) {
-      const idx = grp.memberIndices[i];
+      const idx = orderedMembers[i];
       const friend = friends[idx];
       if (!friend) continue;
-      const angle = baseAngle + (i / n) * Math.PI * 2;
-      const sx = grp.center.x + Math.cos(angle) * radius;
-      const sz = grp.center.z + Math.sin(angle) * radius;
+      const angle = slotAngles[i];
+      const rawX = grp.center.x + Math.cos(angle) * radius;
+      const rawZ = grp.center.z + Math.sin(angle) * radius;
+      const [sx, sz] = clampSlotOutsideObstacles(rawX, rawZ);
       const sy = getGroundY(sx, sz);
       const faceCenterYaw = Math.atan2(-(grp.center.x - sx), -(grp.center.z - sz));
 
       friend.mingleGroupId = grp.id;
-      friend.chatPartnerIndex = grp.memberIndices[(i + 1) % n];
+      friend.chatPartnerIndex = orderedMembers[(i + 1) % n];
       friend.targetPos.set(sx, sy, sz);
       friend.targetYaw = faceCenterYaw;
       friend.anchorSeated = false;
@@ -1407,7 +1472,7 @@ export function createTheaterplatzFriends(
         friend.group.rotation.y = friend.yaw;
       } else {
         const dist = Math.hypot(sx - friend.pos.x, sz - friend.pos.z);
-        if (dist <= 0.28) {
+        if (dist <= 0.24) {
           friend.waypoints = [];
           friend.moving = false;
           friend.roamState = 'chatting_friend';
@@ -1468,6 +1533,8 @@ export function createTheaterplatzFriends(
         center: new THREE.Vector3(cx, getGroundY(cx, cz), cz),
         memberIndices,
         listenCooldown: 0,
+        includingPlayer: false,
+        playerAngle: 0,
       };
       mingleGroups.push(grp);
       assignGroupSlots(grp, snap);
@@ -1687,6 +1754,35 @@ export function createTheaterplatzFriends(
       radius: INTERACT_RADIUS,
       active: true,
       onInteract: () => {
+        if (formation === 'roam' && target.mingleGroupId >= 0) {
+          const grp = mingleGroups.find((g) => g.id === target.mingleGroupId);
+          if (grp) {
+            const curAngle = Math.atan2(
+              playerPos.z - grp.center.z,
+              playerPos.x - grp.center.x
+            );
+            for (const other of mingleGroups) {
+              if (other.id !== grp.id && other.includingPlayer) {
+                other.includingPlayer = false;
+                assignGroupSlots(other, false);
+              }
+            }
+            if (!grp.includingPlayer || Math.abs(wrapAngle(curAngle - grp.playerAngle)) > 0.35) {
+              grp.includingPlayer = true;
+              grp.playerAngle = curAngle;
+              assignGroupSlots(grp, false);
+            }
+            for (const idx of grp.memberIndices) {
+              friends[idx].waveTimer = 1.65;
+            }
+            sound.playLaughChime();
+            if (lastOnSpeak) {
+              triggerGroupDialogue(grp, lastOnSpeak, true);
+              grp.listenCooldown = 11.5;
+            }
+            return;
+          }
+        }
         const dx = playerPos.x - target.pos.x;
         const dz = playerPos.z - target.pos.z;
         target.turnTargetYaw = Math.atan2(-dx, -dz);
@@ -1724,7 +1820,8 @@ export function createTheaterplatzFriends(
 
   const triggerGroupDialogue = (
     grp: MingleGroup,
-    onSpeak: (name: string, text: string) => void
+    onSpeak: (name: string, text: string) => void,
+    forceWelcome = false
   ) => {
     const members = grp.memberIndices.map((idx) => friends[idx]);
     if (members.length < 2) return;
@@ -1745,6 +1842,49 @@ export function createTheaterplatzFriends(
     const genericPool = PAIR_DIALOGUES.filter((d) => !d.pair);
     const dialogue = chosen ?? genericPool[pairDialogueCursor % genericPool.length];
     pairDialogueCursor += 1;
+
+    if (grp.includingPlayer || forceWelcome) {
+      const greeter = members.slice().sort(
+        (a, b) =>
+          Math.hypot(a.pos.x - lastPlayerPos.x, a.pos.z - lastPlayerPos.z) -
+          Math.hypot(b.pos.x - lastPlayerPos.x, b.pos.z - lastPlayerPos.z)
+      )[0];
+      const welcomeLine = GROUP_WELCOME_SIAM[welcomeCursor % GROUP_WELCOME_SIAM.length];
+      welcomeCursor += 1;
+      greeter.waveTimer = 1.5;
+      greeter.talkTimer = 2.2;
+      lastSpeakerIndex = greeter.index;
+      emitSparkle(greeter, 0xfde68a, 10);
+      onSpeak(greeter.profile.name, welcomeLine);
+
+      const speakerA = members.find((m) => m.index !== greeter.index) ?? first;
+      const speakerB =
+        members.find((m) => m.index !== greeter.index && m.index !== speakerA.index) ?? second;
+      const followUp =
+        members.length >= 3
+          ? GROUP_CHIME_INS[groupChimeCursor % GROUP_CHIME_INS.length]
+          : dialogue.b;
+      if (members.length >= 3) groupChimeCursor += 1;
+
+      skitQueue = [
+        {
+          friendIndex: speakerA.index,
+          text: dialogue.a,
+          delay: SKIT_SPACING,
+          sparkle: true,
+        },
+        {
+          friendIndex: speakerB.index,
+          text: followUp,
+          delay: SKIT_SPACING,
+          sparkle: false,
+        },
+      ];
+      skitTimer = SKIT_SPACING;
+      pairChatToastCooldown = 4.5;
+      ambientTimer = Math.max(ambientTimer, 7.5);
+      return;
+    }
 
     const third = members.find((m) => m.index !== first.index && m.index !== second.index);
 
@@ -2355,6 +2495,20 @@ export function createTheaterplatzFriends(
         headX += Math.sin(elapsed * 2.6 + p) * 0.06;
         torsoY += Math.sin(elapsed * 1.2 + p) * 0.03;
       }
+      // When Siam has joined the circle, glance warmly toward Siam as part of the group!
+      if (friend.roamState === 'chatting_friend' && friend.mingleGroupId >= 0) {
+        const grp = mingleGroups.find((g) => g.id === friend.mingleGroupId);
+        if (grp && grp.includingPlayer) {
+          const pdx = playerPos.x - friend.pos.x;
+          const pdz = playerPos.z - friend.pos.z;
+          const glanceMix = isSpeakerTurn ? 0.72 : Math.max(0, Math.sin(elapsed * 0.65 + p)) * 0.65;
+          if (pdx * pdx + pdz * pdz > 0.04 && glanceMix > 0.05) {
+            const toSiam = Math.atan2(-pdx, -pdz);
+            const relYaw = wrapAngle(toSiam - friend.yaw);
+            headY = THREE.MathUtils.clamp(relYaw * glanceMix, -0.48, 0.48);
+          }
+        }
+      }
     }
 
     // Look gently toward whoever spoke last, Anas/Sooha glancing at each other, or nearby Siam!
@@ -2436,6 +2590,7 @@ export function createTheaterplatzFriends(
   ): void => {
     const safeDt = Math.min(dt, 0.05);
     lastOnSpeak = onSpeak;
+    lastPlayerPos.copy(playerPos);
 
     if (groupWaveTimer > 0) {
       groupWaveTimer = Math.max(0, groupWaveTimer - safeDt);
@@ -2513,21 +2668,62 @@ export function createTheaterplatzFriends(
       }
     }
 
-    // Cozy Mingle groups of 2, 3, or 4: earshot listening + occasional group-hopping
+    // Cozy Mingle groups of 2, 3, or 4: open up to include Siam + earshot listening + occasional group-hopping
     if (formation === 'roam') {
+      // Find the single closest group within 3.8m so only one circle opens for Siam at a time
+      let activeJoinGroup: MingleGroup | null = null;
+      let bestJoinDist = 3.8;
+      if (inPlaza) {
+        for (const grp of mingleGroups) {
+          const d = Math.hypot(playerPos.x - grp.center.x, playerPos.z - grp.center.z);
+          if (d <= bestJoinDist) {
+            bestJoinDist = d;
+            activeJoinGroup = grp;
+          }
+        }
+      }
+
       for (const grp of mingleGroups) {
         if (grp.listenCooldown > 0) {
           grp.listenCooldown = Math.max(0, grp.listenCooldown - safeDt);
         }
+        const distToPlayer = Math.hypot(
+          playerPos.x - grp.center.x,
+          playerPos.z - grp.center.z
+        );
+
+        // Open circle to make room for Siam when Siam walks up; close back up when Siam leaves
+        if (activeJoinGroup && grp.id === activeJoinGroup.id) {
+          const curAngle = Math.atan2(
+            playerPos.z - grp.center.z,
+            playerPos.x - grp.center.x
+          );
+          if (!grp.includingPlayer) {
+            grp.includingPlayer = true;
+            grp.playerAngle = curAngle;
+            assignGroupSlots(grp, false);
+            const greeter = grp.memberIndices
+              .map((idx) => friends[idx])
+              .sort(
+                (a, b) =>
+                  Math.hypot(a.pos.x - playerPos.x, a.pos.z - playerPos.z) -
+                  Math.hypot(b.pos.x - playerPos.x, b.pos.z - playerPos.z)
+              )[0];
+            if (greeter) greeter.waveTimer = 1.5;
+          } else if (Math.abs(wrapAngle(curAngle - grp.playerAngle)) > 0.85) {
+            grp.playerAngle = curAngle;
+            assignGroupSlots(grp, false);
+          }
+        } else if (grp.includingPlayer && (!inPlaza || distToPlayer > 4.9 || activeJoinGroup !== null)) {
+          grp.includingPlayer = false;
+          assignGroupSlots(grp, false);
+        }
+
         const arrivedCount = grp.memberIndices.filter((idx) => {
           const fr = friends[idx];
           return fr && !fr.moving && fr.roamState === 'chatting_friend';
         }).length;
-        if (inPlaza && arrivedCount >= 2) {
-          const distToPlayer = Math.hypot(
-            playerPos.x - grp.center.x,
-            playerPos.z - grp.center.z
-          );
+        if (inPlaza && (arrivedCount >= 2 || grp.includingPlayer)) {
           if (
             distToPlayer <= 4.8 &&
             skitQueue.length === 0 &&
@@ -2545,7 +2741,7 @@ export function createTheaterplatzFriends(
       groupHopTimer -= safeDt;
       if (groupHopTimer <= 0 && mingleGroups.length >= 2) {
         const donors = mingleGroups.filter((g) => {
-          if (g.memberIndices.length < 3) return false;
+          if (g.memberIndices.length < 3 || g.includingPlayer) return false;
           const playerListening =
             Math.hypot(playerPos.x - g.center.x, playerPos.z - g.center.z) <= 4.8;
           if (playerListening) return false;
