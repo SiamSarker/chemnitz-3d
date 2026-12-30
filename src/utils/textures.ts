@@ -114,8 +114,8 @@ export function createAldiSignTexture(): THREE.CanvasTexture {
 }
 
 export function createNameBadgeTexture(name: string): THREE.CanvasTexture {
-  const w = 320;
-  const h = 76;
+  const w = 240;
+  const h = 52;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -123,12 +123,12 @@ export function createNameBadgeTexture(name: string): THREE.CanvasTexture {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Rounded pill
-  const r = 30;
-  const x = 14;
-  const y = 10;
-  const rw = w - 28;
-  const rh = h - 20;
+  // Compact rounded pill
+  const r = 20;
+  const x = 10;
+  const y = 6;
+  const rw = w - 20;
+  const rh = h - 12;
 
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -142,17 +142,17 @@ export function createNameBadgeTexture(name: string): THREE.CanvasTexture {
   ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.80)';
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
   ctx.stroke();
 
   ctx.fillStyle = '#f8fafc';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText(name, w / 2, h / 2 + 1, rw - 28);
+  ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(name, w / 2, h / 2 + 1, rw - 24);
 
   return finalizeTexture(canvas);
 }

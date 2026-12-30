@@ -108,11 +108,11 @@ const WALK_SPEED = 5.2;
 const INTERACT_RADIUS = 3.6;
 const TABLE_INTERACT_RADIUS = 3.8;
 const SKIT_SPACING = 2.4;
-const BADGE_Y = 2.28;
-const SEATED_BADGE_Y = 2.08;
-const BADGE_SCALE_X = 1.9;
-const BADGE_SCALE_Y = 0.45;
-const MAX_CAFE_MINGLERS = 2;
+const BADGE_Y = 2.08;
+const SEATED_BADGE_Y = 1.84;
+const BADGE_SCALE_X = 1.05;
+const BADGE_SCALE_Y = 0.23;
+const MAX_CAFE_MINGLERS = 3;
 
 // Exact order matching Theaterplatz.ts friendSpots[0..9]:
 // [Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi, Mizan]
@@ -957,7 +957,7 @@ function buildFriendEntity(
     guitar.position.set(0.04, 0.24, -0.23);
     guitar.rotation.set(0.08, -0.08, 0.78);
     torsoPivot.add(guitar);
-  } else if (profile.style === 'jobayer') {
+  } else if (profile.style === 'jobayer' || profile.style === 'aurpy') {
     const camera = buildCompactCamera();
     camera.position.set(-0.01, -0.27, -0.085);
     camera.rotation.set(-0.2, 0, 0);
@@ -1689,11 +1689,6 @@ export function createTheaterplatzFriends(
     friend.walkCycle += dt * (speed * 2.15);
   };
 
-  const leftLegFlex = (friend: FriendEntity, hipX: number, kneeX: number) => {
-    friend.leftLegPivot.rotation.set(hipX, 0, -0.05);
-    friend.leftKneePivot.rotation.set(kneeX, 0, 0);
-  };
-
   const animateFriend = (friend: FriendEntity, elapsed: number, playerPos: THREE.Vector3) => {
     const p = friend.idlePhase;
     const isPhoto = formation === 'photo';
@@ -1776,159 +1771,83 @@ export function createTheaterplatzFriends(
     let rForeY = 0;
 
     if (isPhoto) {
-      // 10 unique, lively group-selfie poses behind Siam's outstretched phone!
+      // Cozy tight 3-tier seated step huddle facing Siam's close-up selfie lens!
+      friend.charGroup.position.y = -0.22 + Math.sin(elapsed * 1.9 + p) * 0.008;
+      friend.leftLegPivot.rotation.set(1.48, 0, 0);
+      friend.rightLegPivot.rotation.set(1.48, 0, 0);
+      friend.leftKneePivot.rotation.set(-1.48, 0, 0);
+      friend.rightKneePivot.rotation.set(-1.48, 0, 0);
+
       switch (friend.index) {
         case 0: {
-          // Anas: professor leaning warmly toward Sooha & pointing clipboard up
-          torsoX = -0.05;
-          torsoZ = -0.1;
-          headZ = -0.08 + Math.sin(elapsed * 1.9 + p) * 0.03;
-          lArmX = 0.55;
-          lArmZ = -0.35;
-          lForeX = 0.45;
-          rArmX = 1.15 + Math.sin(elapsed * 2.5 + p) * 0.08;
-          rArmZ = 0.45;
-          rForeX = 0.2;
+          // Anas: warm lean toward Sooha, relaxed smile
+          torsoX = -0.06; torsoZ = -0.1; headZ = -0.06;
+          lArmX = 0.45; lForeX = 0.5;
+          rArmX = 0.35; rArmZ = 0.2; rForeX = 0.55;
           break;
         }
         case 1: {
-          // Sooha: cute lean toward Anas + joyful high wave!
-          torsoZ = 0.12;
-          headZ = 0.15 + Math.sin(elapsed * 2.1 + p) * 0.04;
-          lArmX = 0.28;
-          lArmZ = -0.2;
-          lForeX = 0.5;
-          rArmX = 0.25;
-          rArmZ = 2.38 + Math.sin(elapsed * 6.0 + p) * 0.18;
-          rForeX = 0.15;
+          // Sooha: cute lean toward Anas + gentle wave
+          torsoX = -0.05; torsoZ = 0.12; headZ = 0.12;
+          lArmX = 0.32; lForeX = 0.55;
+          rArmX = 0.42; rArmZ = 1.65 + Math.sin(elapsed * 4.2 + p) * 0.12; rForeX = 0.28;
           break;
         }
         case 2: {
-          // Jannatul: seated on middle stone step, holding notebook & waving warmly!
-          friend.charGroup.position.y = -0.22 + Math.sin(elapsed * 1.9 + p) * 0.008;
-          friend.leftLegPivot.rotation.set(1.48, 0, 0);
-          friend.rightLegPivot.rotation.set(1.48, 0, 0);
-          friend.leftKneePivot.rotation.set(-1.48, 0, 0);
-          friend.rightKneePivot.rotation.set(-1.48, 0, 0);
-          torsoX = -0.08;
-          torsoZ = -0.05;
-          headZ = -0.08;
-          lArmX = 0.65;
-          lArmZ = -0.12;
-          lForeX = 0.72;
-          rArmX = 0.28;
-          rArmZ = 2.2 + Math.sin(elapsed * 5.2 + p) * 0.16;
-          rForeX = 0.2;
+          // Jannatul: cozy smile leaning slightly forward, notebook on lap
+          torsoX = -0.08; headZ = -0.06;
+          lArmX = 0.55; lForeX = 0.65;
+          rArmX = 0.48; rForeX = 0.55;
           break;
         }
         case 3: {
-          // Aurpy: stylish side hip-lean, left hand on hip, right arm waving high!
-          torsoZ = -0.09;
-          headZ = 0.09;
-          leftLegFlex(friend, 0.14, -0.22);
-          lArmX = 0.18;
-          lArmZ = -0.58;
-          lForeX = 0.92;
-          rArmX = 0.22;
-          rArmZ = 2.48 + Math.sin(elapsed * 5.5 + p) * 0.16;
-          rForeX = 0.12;
+          // Aurpy: friendly head tilt & playful peace wave
+          torsoZ = -0.06; headZ = 0.09;
+          lArmX = 0.35; lForeX = 0.58;
+          rArmX = 0.4; rArmZ = 1.85 + Math.sin(elapsed * 4.8 + p) * 0.12; rForeX = 0.22;
           break;
         }
         case 4: {
-          // Rajeet: peeking excitedly over Siam, holding glowing laptop & saluting!
-          torsoX = -0.12;
-          headX = -0.08;
-          headZ = Math.sin(elapsed * 1.8 + p) * 0.05;
-          lArmX = 1.05;
-          lArmZ = -0.16;
-          lForeX = 0.62;
-          rArmX = 0.5;
-          rArmZ = 2.32 + Math.sin(elapsed * 4.8 + p) * 0.14;
-          rForeX = 0.18;
+          // Rajeet: grinning warmly right behind Siam's shoulder!
+          torsoX = -0.1; headX = -0.04; headZ = 0.05;
+          lArmX = 0.62; lForeX = 0.58;
+          rArmX = 0.62; rForeX = 0.58;
           break;
         }
         case 5: {
-          // Shakil: raising his warm cha cup high in a selfie toast!
-          torsoZ = 0.06;
-          headZ = -0.07;
-          lArmX = 0.2;
-          lArmZ = -0.4;
-          lForeX = 0.55;
-          rArmX = 1.48;
-          rArmZ = 0.36 + Math.sin(elapsed * 3.0 + p) * 0.06;
-          rForeX = 0.28;
+          // Shakil: beside Mahi raising a friendly cha toast!
+          torsoX = -0.06; headZ = -0.06;
+          lArmX = 0.32; lForeX = 0.55;
+          rArmX = 1.05; rArmZ = 0.26; rForeX = 0.42;
           break;
         }
         case 6: {
-          // Swapnil: rockstar guitar pose leaning slightly back!
-          torsoX = 0.08;
-          torsoY = -0.2;
-          torsoZ = -0.1;
-          headZ = 0.1;
-          leftLegFlex(friend, 0.18, -0.28);
-          lArmX = 0.62;
-          lArmY = 0.26;
-          lArmZ = -0.08;
-          lForeX = 0.85;
-          rArmX = 0.5 + Math.sin(elapsed * 6.8 + p) * 0.12;
-          rArmY = -0.24;
-          rArmZ = 0.18;
-          rForeX = 0.65 + Math.sin(elapsed * 6.8 + p) * 0.22;
+          // Swapnil: top step cradling guitar with a relaxed grin
+          torsoX = -0.06; headZ = 0.06;
+          lArmX = 0.55; lArmY = 0.2; lForeX = 0.72;
+          rArmX = 0.48; rArmY = -0.2; rForeX = 0.62;
           break;
         }
         case 7: {
-          // Jobayer: seated on stone step aiming his compact camera right back at Siam!
-          friend.charGroup.position.y = -0.22 + Math.sin(elapsed * 1.9 + p) * 0.008;
-          friend.leftLegPivot.rotation.set(1.48, 0, 0);
-          friend.rightLegPivot.rotation.set(1.48, 0, 0);
-          friend.leftKneePivot.rotation.set(-1.48, 0, 0);
-          friend.rightKneePivot.rotation.set(-1.48, 0, 0);
-          torsoX = -0.12;
-          headX = 0.04;
-          lArmX = 1.18;
-          lArmY = 0.22;
-          lArmZ = -0.16;
-          lForeX = 0.72;
-          rArmX = 1.24;
-          rArmY = -0.22;
-          rArmZ = 0.16;
-          rForeX = 0.76;
+          // Jobayer: top step with Mizan & Swapnil raising compact camera
+          torsoX = -0.08; headZ = -0.05;
+          lArmX = 0.45; lForeX = 0.55;
+          rArmX = 0.92; rArmZ = 0.18; rForeX = 0.55;
           break;
         }
         case 8: {
-          // Mahi: seated on stone step cheering excitedly with BOTH arms up!
-          friend.charGroup.position.y = -0.22 + Math.sin(elapsed * 1.9 + p) * 0.008;
-          friend.leftLegPivot.rotation.set(1.48, 0, 0);
-          friend.rightLegPivot.rotation.set(1.48, 0, 0);
-          friend.leftKneePivot.rotation.set(-1.48, 0, 0);
-          friend.rightKneePivot.rotation.set(-1.48, 0, 0);
-          torsoX = -0.06;
-          torsoZ = Math.sin(elapsed * 2.8 + p) * 0.05;
-          headX = -0.06;
-          lArmX = 0.28;
-          lArmZ = -2.42 - Math.sin(elapsed * 5.8 + p) * 0.14;
-          lForeX = 0.14;
-          rArmX = 0.28;
-          rArmZ = 2.42 + Math.sin(elapsed * 5.8 + p) * 0.14;
-          rForeX = 0.14;
+          // Mahi: beside Shakil leaning in happily with cheerful wave
+          torsoX = -0.08; torsoZ = -0.06; headZ = 0.08;
+          lArmX = 0.35; lForeX = 0.55;
+          rArmX = 0.35; rArmZ = 2.15 + Math.sin(elapsed * 5.0 + p) * 0.14; rForeX = 0.18;
           break;
         }
         case 9:
         default: {
-          // Mizan: cool low bro squat leaning forward with hand reaching toward selfie camera!
-          friend.charGroup.position.y = -0.18 + Math.sin(elapsed * 2.0 + p) * 0.01;
-          friend.leftLegPivot.rotation.set(0.68, 0, -0.12);
-          friend.rightLegPivot.rotation.set(0.68, 0, 0.12);
-          friend.leftKneePivot.rotation.set(-1.12, 0, 0);
-          friend.rightKneePivot.rotation.set(-1.12, 0, 0);
-          torsoX = -0.22;
-          headX = 0.16;
-          lArmX = 0.45;
-          lArmZ = -0.45;
-          lForeX = 0.55;
-          rArmX = 1.52;
-          rArmZ = 0.24 + Math.sin(elapsed * 3.8 + p) * 0.08;
-          rForeX = 0.12;
+          // Mizan: top step between Swapnil & Jobayer with friendly nod
+          torsoX = -0.08; headX = -0.03; headZ = 0.04;
+          lArmX = 0.42; lForeX = 0.55;
+          rArmX = 0.42; rArmZ = 0.32; rForeX = 0.55;
           break;
         }
       }
@@ -2224,7 +2143,7 @@ export function createTheaterplatzFriends(
       friend.group.position.copy(friend.pos);
       friend.group.rotation.y = friend.yaw;
       const isSeatedPose =
-        (friend.anchorSeated || (formation === 'photo' && (friend.index === 2 || friend.index === 7 || friend.index === 8 || friend.index === 9))) &&
+        (friend.anchorSeated || formation === 'photo') &&
         !friend.moving;
       const targetBadgeY = isSeatedPose ? SEATED_BADGE_Y : BADGE_Y;
       friend.nameBadge.position.y += (targetBadgeY - friend.nameBadge.position.y) * Math.min(1, safeDt * 12);

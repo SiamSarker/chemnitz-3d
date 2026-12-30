@@ -410,7 +410,7 @@ export class Player {
     });
     this.nameBadge = new THREE.Sprite(badgeMat);
     this.nameBadge.position.set(0, 2.34, 0);
-    this.nameBadge.scale.set(1.68, 0.4, 1);
+    this.nameBadge.scale.set(1.16, 0.25, 1);
     this.group.add(this.nameBadge);
 
     // --- Rideable City Bike (Chemnitz teal accent #00796B) ---
@@ -690,6 +690,7 @@ export class Player {
   public setSelfieMode(active: boolean, snapPos?: THREE.Vector3, snapYaw?: number): void {
     this.selfieMode = active;
     this.selfiePhoneGroup.visible = active;
+    this.nameBadge.visible = !active;
     this.velocity.set(0, 0, 0);
     this.currentSpeed = 0;
     this.grounded = true;
@@ -741,6 +742,7 @@ export class Player {
     this.sitting = false;
     this.selfieMode = false;
     this.selfiePhoneGroup.visible = false;
+    this.nameBadge.visible = true;
     this.bikeGroup.visible = false;
     this.grounded = true;
     this.coyoteTimer = 0;

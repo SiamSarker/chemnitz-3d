@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type CameraMode = 'TITLE' | 'PLAY' | 'TRAM';
+export type CameraMode = 'TITLE' | 'PLAY' | 'TRAM' | 'SELFIE';
 
 const PLAY_DEFAULT_DISTANCE = 11.5;
 const TRAM_DEFAULT_DISTANCE = 15.5;
@@ -46,6 +46,11 @@ export class CameraController {
   private readonly currentLook = new THREE.Vector3();
   private readonly targetPos = new THREE.Vector3();
   private readonly targetLook = new THREE.Vector3();
+  private readonly selfieCamPos = new THREE.Vector3();
+  private readonly selfieLookAt = new THREE.Vector3();
+  private selfieNudgeYaw = 0;
+  private selfieNudgePitch = 0;
+  private selfieZoom = 1;
 
   constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement) {
     this.camera = camera;
@@ -73,7 +78,24 @@ export class CameraController {
     } else if (mode === 'TRAM') {
       this.desiredDistance = TRAM_DEFAULT_DISTANCE;
       this.desiredPitch = TRAM_DEFAULT_PITCH;
+    } else if (mode === 'SELFIE') {
+      this.selfieNudgeYaw = 0;
+      this.selfieNudgePitch = 0;
+      this.selfieZoom = 1;
     }
+  }
+
+  public setSelfieCamera(camPos: THREE.Vector3, lookAt: THREE.Vector3): void {
+    this.mode = 'SELFIE';
+    this.selfieCamPos.copy(camPos);
+    this.selfieLookAt.copy(lookAt);
+    this.selfieNudgeYaw = 0;
+    this.selfieNudgePitch = 0;
+    this.selfieZoom = 1;
+    this.currentPos.copy(camPos);
+    this.currentLook.copy(lookAt);
+    this.camera.position.copy(camPos);
+    this.camera.lookAt(lookAt);
   }
 
   public recenter(targetYaw: number): void {
@@ -128,6 +150,18 @@ export class CameraController {
       this.currentLook.lerp(this.targetLook, alpha);
       this.yaw = orbitYaw;
       this.desiredYaw = orbitYaw;
+    } else if (this.mode === 'SELFIE') {
+      const offset = new THREE.Vector3().subVectors(this.selfieCamPos, this.selfieLookAt);
+      offset.multiplyScalar(this.selfieZoom);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.selfieNudgeYaw);
+      this.targetLook.copy(this.selfieLookAt);
+      this.targetPos.copy(this.selfieLookAt).add(offset);
+      this.targetPos.y = Math.max(1.2, this.targetPos.y + this.selfieNudgePitch * 2.2);
+      const alpha = this.initialized ? 1 - Math.exp(-9.5 * safeDt) : 1;
+      this.currentPos.lerp(this.targetPos, alpha);
+      this.currentLook.lerp(this.targetLook, alpha);
+      const viewDir = new THREE.Vector3().subVectors(this.currentLook, this.currentPos);
+      this.yaw = Math.atan2(-viewDir.x, -viewDir.z);
     } else {
       const orbitAlpha = this.initialized ? 1 - Math.exp(-12 * safeDt) : 1;
       this.yaw += wrapAngle(this.desiredYaw - this.yaw) * orbitAlpha;
@@ -191,6 +225,11 @@ export class CameraController {
     this.lastPointerY = e.clientY;
 
     // Dragging right rotates view right (decreases CCW yaw around +Y)
+    if (this.mode === 'SELFIE') {
+      this.selfieNudgeYaw = THREE.MathUtils.clamp(this.selfieNudgeYaw - dx * 0.0028, -0.55, 0.55);
+      this.selfieNudgePitch = THREE.MathUtils.clamp(this.selfieNudgePitch + dy * 0.0024, -0.45, 0.65);
+      return;
+    }
     this.desiredYaw -= dx * DRAG_YAW_SPEED;
     this.desiredPitch = THREE.MathUtils.clamp(
       this.desiredPitch + dy * DRAG_PITCH_SPEED,
@@ -216,6 +255,10 @@ export class CameraController {
       return;
     }
     e.preventDefault();
+    if (this.mode === 'SELFIE') {
+      this.selfieZoom = THREE.MathUtils.clamp(this.selfieZoom + e.deltaY * 0.0012, 0.72, 1.85);
+      return;
+    }
     this.desiredDistance = THREE.MathUtils.clamp(
       this.desiredDistance + e.deltaY * WHEEL_ZOOM_SPEED,
       MIN_DISTANCE,

@@ -1368,7 +1368,7 @@ function buildLongDiningPavilion(
   nightGlows: NightGlowRef[]
 ): { update: (elapsed: number, isNight: boolean) => void } {
   const centerX = -62.0;
-  const centerZ = -317.5;
+  const centerZ = -320.2;
   const pavilion = new THREE.Group();
   pavilion.position.set(centerX, PLAZA_Y, centerZ);
 
@@ -1407,14 +1407,14 @@ function buildLongDiningPavilion(
   const inkLineMat = stdMat(0x5a6573, 0.9, 0.0);
   const penMat = stdMat(0x1f3a60, 0.35, 0.45);
 
-  // 1) Long Rustic Oak Mess-Hall / Biergarten Table
-  // Length 12.6m (x ∈ [-68.3, -55.7]), width 1.45m (z ∈ [-318.22, -316.78]), top at y = PLAZA_Y + 0.78
-  const tableLen = 12.6;
-  const tableW = 1.45;
+  // 1) Open-Front L-Shaped Rustic Oak Dining Table (all faces visible from front!)
+  // Main table: length 11.4m (x ∈ [-67.7, -56.3]), width 1.35m, centered at local z=0 (world -320.2)
+  const tableLen = 11.4;
+  const tableW = 1.35;
   const tableTopY = 0.78;
   const tableThick = 0.1;
 
-  // Multi-plank rustic oak tabletop flush at y = 0.78
+  // Multi-plank rustic oak main tabletop flush at y = 0.78
   const plankCount = 4;
   const plankGap = 0.025;
   const plankW = (tableW - plankGap * (plankCount - 1)) / plankCount;
@@ -1430,72 +1430,96 @@ function buildLongDiningPavilion(
     pavilion.add(plank);
   }
   // Underside cross battens
-  for (const bx of [-5.2, -2.0, 2.0, 5.2]) {
+  for (const bx of [-4.6, -1.8, 1.8, 4.6]) {
     const batten = makeBox(0.14, 0.06, tableW - 0.12, ironMat);
     batten.position.set(bx, tableTopY - tableThick - 0.03, 0);
     pavilion.add(batten);
   }
   // Dark-iron trestle legs (3 pairs) + central stretcher bar
   const legH = tableTopY - tableThick;
-  for (const lx of [-5.0, 0.0, 5.0]) {
+  for (const lx of [-4.6, 0.0, 4.6]) {
     for (const side of [-1, 1]) {
       const leg = makeBox(0.08, legH, 0.08, ironMat);
-      leg.position.set(lx, legH / 2, side * 0.52);
+      leg.position.set(lx, legH / 2, side * 0.48);
       leg.rotation.x = side * -0.14;
       pavilion.add(leg);
     }
-    const crossBar = makeBox(0.07, 0.07, 1.12, ironMat);
+    const crossBar = makeBox(0.07, 0.07, 1.04, ironMat);
     crossBar.position.set(lx, 0.24, 0);
     pavilion.add(crossBar);
-    const footBar = makeBox(0.12, 0.04, 1.24, ironMat);
+    const footBar = makeBox(0.12, 0.04, 1.18, ironMat);
     footBar.position.set(lx, 0.02, 0);
     pavilion.add(footBar);
   }
-  const stretcher = makeBox(10.1, 0.07, 0.09, ironMat);
+  const stretcher = makeBox(9.3, 0.07, 0.09, ironMat);
   stretcher.position.set(0, 0.24, 0);
   pavilion.add(stretcher);
 
-  // ONLY 1 collider for the table (NO bench colliders)
-  addCollider(colliders, centerX, centerZ, 12.6, 1.5, 1.1);
+  // East Wing Return Table for Jobayer, Mizan & Swapnil (local x = 5.45, z ∈ [0.6, 4.8])
+  const wingLen = 4.4;
+  const wingW = 1.05;
+  const wingX = 5.45;
+  const wingZ = 2.75;
+  const wingTop = makeBox(wingW, tableThick, wingLen, oakTopMat);
+  wingTop.position.set(wingX, tableTopY - tableThick / 2, wingZ);
+  pavilion.add(wingTop);
+  for (const wz of [1.1, 4.4]) {
+    const wLeg = makeBox(0.08, legH, 0.08, ironMat);
+    wLeg.position.set(wingX, legH / 2, wz);
+    pavilion.add(wLeg);
+    const wFoot = makeBox(0.86, 0.04, 0.12, ironMat);
+    wFoot.position.set(wingX, 0.02, wz);
+    pavilion.add(wFoot);
+  }
 
-  // 2) Two Long Communal Wooden Benches (no backrests)
-  // Seat top at y = PLAZA_Y + 0.46, length 12.4m, depth 0.44m
-  const benchLen = 12.4;
+  // Table colliders ONLY (no bench colliders so sitting/standing is effortless)
+  addCollider(colliders, centerX, centerZ, tableLen, tableW + 0.05, 1.1);
+  addCollider(colliders, centerX + wingX, centerZ + wingZ, wingW + 0.05, wingLen, 1.1);
+
+  // 2) Open-Front Long North Bench + East Wing Bench (no backrests, all faces open to front camera!)
+  const benchLen = 11.4;
   const benchDepth = 0.44;
   const benchTopY = 0.46;
   const benchThick = 0.07;
-  for (const benchZ of [-1.25, 1.25]) {
-    // Two oak seat planks
-    const bPlankW = (benchDepth - 0.02) / 2;
-    for (let i = 0; i < 2; i++) {
-      const plank = makeBox(
-        benchLen,
-        benchThick,
-        bPlankW,
-        i === 0 ? oakTopMat : oakPlankAltMat
-      );
-      plank.position.set(
-        0,
-        benchTopY - benchThick / 2,
-        benchZ + (i === 0 ? -bPlankW / 2 - 0.01 : bPlankW / 2 + 0.01)
-      );
-      pavilion.add(plank);
+  // Main North Bench (local z = -1.25 -> world z = -321.45)
+  const bPlankW = (benchDepth - 0.02) / 2;
+  for (let i = 0; i < 2; i++) {
+    const plank = makeBox(
+      benchLen,
+      benchThick,
+      bPlankW,
+      i === 0 ? oakTopMat : oakPlankAltMat
+    );
+    plank.position.set(
+      0,
+      benchTopY - benchThick / 2,
+      -1.25 + (i === 0 ? -bPlankW / 2 - 0.01 : bPlankW / 2 + 0.01)
+    );
+    pavilion.add(plank);
+  }
+  const bLegH = benchTopY - benchThick;
+  for (const bx of [-4.8, -1.6, 1.6, 4.8]) {
+    for (const lz of [-0.14, 0.14]) {
+      const leg = makeBox(0.055, bLegH, 0.055, ironMat);
+      leg.position.set(bx, bLegH / 2, -1.25 + lz);
+      pavilion.add(leg);
     }
-    // Dark-iron bench legs
-    const bLegH = benchTopY - benchThick;
-    for (const bx of [-5.2, -1.75, 1.75, 5.2]) {
-      for (const lz of [-0.14, 0.14]) {
-        const leg = makeBox(0.055, bLegH, 0.055, ironMat);
-        leg.position.set(bx, bLegH / 2, benchZ + lz);
-        pavilion.add(leg);
-      }
-      const bTie = makeBox(0.05, 0.04, 0.34, ironMat);
-      bTie.position.set(bx, 0.14, benchZ);
-      pavilion.add(bTie);
-    }
-    const bRail = makeBox(10.45, 0.045, 0.05, ironMat);
-    bRail.position.set(0, 0.14, benchZ);
-    pavilion.add(bRail);
+    const bTie = makeBox(0.05, 0.04, 0.34, ironMat);
+    bTie.position.set(bx, 0.14, -1.25);
+    pavilion.add(bTie);
+  }
+  const bRail = makeBox(9.65, 0.045, 0.05, ironMat);
+  bRail.position.set(0, 0.14, -1.25);
+  pavilion.add(bRail);
+
+  // East Wing Bench (local x = 6.65 -> world x = -55.35, z ∈ [0.6, 4.6])
+  const eBench = makeBox(0.44, benchThick, 4.1, oakTopMat);
+  eBench.position.set(6.65, benchTopY - benchThick / 2, 2.75);
+  pavilion.add(eBench);
+  for (const wz of [1.2, 4.3]) {
+    const eLeg = makeBox(0.32, bLegH, 0.06, ironMat);
+    eLeg.position.set(6.65, bLegH / 2, wz);
+    pavilion.add(eLeg);
   }
 
   // 3) Table-Top Props (flush on y = tableTopY = 0.78)
@@ -1694,10 +1718,9 @@ function buildLongDiningPavilion(
     speed: 0.36,
   });
 
-  // Rajeet's glowing open silver laptop in front of his North Bench seat
-  // (world x = -62.0, z = -317.88 -> local x = 0.0, z = -0.38; screen angled toward Rajeet at -Z)
+  // Rajeet's glowing open silver laptop right in front of Siam & Rajeet (local x = 1.0, z = -0.38)
   const laptop = new THREE.Group();
-  laptop.position.set(0.0, tableTopY, -0.38);
+  laptop.position.set(1.0, tableTopY, -0.38);
   const lapBase = makeBox(0.36, 0.018, 0.25, laptopSilver);
   lapBase.position.y = 0.009;
   laptop.add(lapBase);
@@ -1918,112 +1941,107 @@ export function buildTheaterplatz(): TheaterplatzData {
   // Convention: characters face local -Z, so yaw = Math.PI faces +Z (toward photo camera).
   const gY = (x: number, z: number) => getTheaterplatzGroundHeight(x, z) ?? PLAZA_Y;
 
-  // Foreground center selfie spot for Siam Sarker facing +Z toward selfie camera
+  // Foreground close-up right selfie spot for Siam Sarker (matching uploaded real-life selfie!)
   const siamPhotoSpot: FriendAnchor = {
-    pos: new THREE.Vector3(-62.0, gY(-62.0, -343.2), -343.2),
-    yaw: Math.PI,
+    pos: new THREE.Vector3(-58.3, gY(-58.3, -343.6), -343.6),
+    yaw: Math.PI - 0.36,
   };
 
-  // Interleaved staggered 2-row group selfie on the Opernhaus Theatron steps!
-  // Every single friend gets their own unobstructed column between front/back rows.
+  // Tight cozy 3-tier seated huddle with staggered X columns so ALL 10 faces & badges stay crisp!
   const photoSpots: FriendAnchor[] = [
-    // 0 Anas (back row, beside Sooha)
-    { pos: new THREE.Vector3(-66.8, gY(-66.8, -350.3), -350.3), yaw: Math.PI },
-    // 1 Sooha (back row, snugly beside Anas)
-    { pos: new THREE.Vector3(-65.0, gY(-65.0, -350.3), -350.3), yaw: Math.PI },
-    // 2 Jannatul (mid step SEATED!)
-    { pos: new THREE.Vector3(-64.1, gY(-64.1, -347.4), -347.4), yaw: Math.PI, seated: true },
-    // 3 Aurpy (far left front step standing hip-lean + wave)
-    { pos: new THREE.Vector3(-68.2, gY(-68.2, -346.6), -346.6), yaw: Math.PI },
-    // 4 Rajeet (back row peeking right beside Siam's shoulder with glowing laptop!)
-    { pos: new THREE.Vector3(-63.1, gY(-63.1, -350.3), -350.3), yaw: Math.PI },
-    // 5 Shakil (back row toasting cha in clear gap between Siam & Mahi!)
-    { pos: new THREE.Vector3(-60.4, gY(-60.4, -350.3), -350.3), yaw: Math.PI },
-    // 6 Swapnil (back row rockstar guitar pose in clear gap between Mahi & Jobayer!)
-    { pos: new THREE.Vector3(-57.7, gY(-57.7, -350.3), -350.3), yaw: Math.PI },
-    // 7 Jobayer (mid step SEATED aiming compact camera back at Siam!)
-    { pos: new THREE.Vector3(-56.4, gY(-56.4, -347.2), -347.2), yaw: Math.PI, seated: true },
-    // 8 Mahi (mid step SEATED cheering with both arms up!)
-    { pos: new THREE.Vector3(-59.1, gY(-59.1, -347.4), -347.4), yaw: Math.PI, seated: true },
-    // 9 Mizan (far right front step cool low bro squat!)
-    { pos: new THREE.Vector3(-53.8, gY(-53.8, -346.4), -346.4), yaw: Math.PI },
+    // Lower Step (z = -346.2): Anas + Sooha, Mahi + Shakil
+    { pos: new THREE.Vector3(-65.4, gY(-65.4, -346.2), -346.2), yaw: Math.PI - 0.2, seated: true }, // 0 Anas
+    { pos: new THREE.Vector3(-64.1, gY(-64.1, -346.2), -346.2), yaw: Math.PI - 0.18, seated: true }, // 1 Sooha
+    // Middle Step (z = -348.2): Aurpy (left gap), Jannatul (center gap), Rajeet (right-center beside Siam!)
+    { pos: new THREE.Vector3(-63.2, gY(-63.2, -348.2), -348.2), yaw: Math.PI - 0.18, seated: true }, // 2 Jannatul
+    { pos: new THREE.Vector3(-66.1, gY(-66.1, -348.2), -348.2), yaw: Math.PI - 0.22, seated: true }, // 3 Aurpy
+    { pos: new THREE.Vector3(-61.5, gY(-61.5, -348.2), -348.2), yaw: Math.PI - 0.16, seated: true }, // 4 Rajeet
+    // Lower Step right side: Shakil beside Mahi (clear of Siam!)
+    { pos: new THREE.Vector3(-60.8, gY(-60.8, -346.2), -346.2), yaw: Math.PI - 0.14, seated: true }, // 5 Shakil
+    // Upper Step (z = -350.2): Swapnil, Mizan, Jobayer ALL TOGETHER in clear gaps!
+    { pos: new THREE.Vector3(-64.8, gY(-64.8, -350.2), -350.2), yaw: Math.PI - 0.18, seated: true }, // 6 Swapnil
+    { pos: new THREE.Vector3(-60.9, gY(-60.9, -350.2), -350.2), yaw: Math.PI - 0.14, seated: true }, // 7 Jobayer
+    // Lower Step: Mahi beside Shakil
+    { pos: new THREE.Vector3(-62.3, gY(-62.3, -346.2), -346.2), yaw: Math.PI - 0.16, seated: true }, // 8 Mahi
+    // Upper Step middle: Mizan with Jobayer & Swapnil
+    { pos: new THREE.Vector3(-62.9, gY(-62.9, -350.2), -350.2), yaw: Math.PI - 0.16, seated: true }, // 9 Mizan
   ];
 
-  // Long Biergarten / Mess-Hall Dining Table Pavilion seating (all seated: true)
-  // South Bench centered at z = -316.25 (yaw = 0 faces -Z across table toward fountain & Opernhaus)
+  // Open-Front L-Shaped Communal Dining Table seating — ALL FACES visible from front!
+  // Siam sits beside Rajeet; Mahi beside Shakil; Jobayer, Mizan & Swapnil together; Aurpy taking photos!
   const siamCafeSpot: FriendAnchor = {
-    pos: new THREE.Vector3(-63.05, PLAZA_Y, -316.25),
-    yaw: 0,
+    pos: new THREE.Vector3(-62.45, PLAZA_Y, -321.45),
+    yaw: Math.PI, // faces +Z straight toward camera!
     seated: true,
   };
   const cafeSpots: FriendAnchor[] = [
-    // 0 Anas (North Bench, beside Sooha)
+    // 0 Anas (Long North Bench, beside Sooha)
     {
-      pos: new THREE.Vector3(-66.6, PLAZA_Y, -318.75),
+      pos: new THREE.Vector3(-67.0, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'teach',
     },
-    // 1 Sooha (North Bench, beside Anas)
+    // 1 Sooha (Long North Bench, beside Anas)
     {
-      pos: new THREE.Vector3(-64.3, PLAZA_Y, -318.75),
+      pos: new THREE.Vector3(-65.5, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'couple',
     },
-    // 2 Jannatul (South Bench)
+    // 2 Jannatul (Long North Bench)
     {
-      pos: new THREE.Vector3(-65.15, PLAZA_Y, -316.25),
-      yaw: 0,
+      pos: new THREE.Vector3(-64.0, PLAZA_Y, -321.45),
+      yaw: Math.PI,
       seated: true,
       activity: 'coffee',
     },
-    // 3 Aurpy (South Bench)
+    // 3 Aurpy (standing right beside west end taking candid photos!)
     {
-      pos: new THREE.Vector3(-67.25, PLAZA_Y, -316.25),
-      yaw: 0,
-      seated: true,
-      activity: 'chat',
+      pos: new THREE.Vector3(-68.2, PLAZA_Y, -317.8),
+      yaw: -2.15,
+      seated: false,
+      activity: 'camera',
     },
-    // 4 Rajeet (North Bench, laptop in front)
+    // 4 Rajeet (Long North Bench, RIGHT BESIDE Siam with glowing laptop!)
     {
-      pos: new THREE.Vector3(-62.0, PLAZA_Y, -318.75),
+      pos: new THREE.Vector3(-60.9, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'tech',
     },
-    // 5 Shakil (North Bench)
+    // 5 Shakil (Long North Bench, RIGHT BESIDE Mahi!)
     {
-      pos: new THREE.Vector3(-59.7, PLAZA_Y, -318.75),
+      pos: new THREE.Vector3(-57.85, PLAZA_Y, -321.45),
       yaw: Math.PI,
       seated: true,
       activity: 'coffee',
     },
-    // 6 Swapnil (North Bench)
+    // 6 Swapnil (East Wing Bench — TOGETHER with Jobayer & Mizan!)
     {
-      pos: new THREE.Vector3(-57.4, PLAZA_Y, -318.75),
-      yaw: Math.PI,
+      pos: new THREE.Vector3(-55.45, PLAZA_Y, -316.45),
+      yaw: 1.95,
       seated: true,
       activity: 'music',
     },
-    // 7 Jobayer (South Bench)
+    // 7 Jobayer (East Wing Bench — TOGETHER with Mizan & Swapnil!)
     {
-      pos: new THREE.Vector3(-58.85, PLAZA_Y, -316.25),
-      yaw: 0,
+      pos: new THREE.Vector3(-55.35, PLAZA_Y, -319.45),
+      yaw: 2.15,
       seated: true,
       activity: 'camera',
     },
-    // 8 Mahi (South Bench)
+    // 8 Mahi (Long North Bench, RIGHT BESIDE Shakil!)
     {
-      pos: new THREE.Vector3(-60.95, PLAZA_Y, -316.25),
-      yaw: 0,
+      pos: new THREE.Vector3(-59.35, PLAZA_Y, -321.45),
+      yaw: Math.PI,
       seated: true,
       activity: 'chat',
     },
-    // 9 Mizan (South Bench)
+    // 9 Mizan (East Wing Bench — TOGETHER with Jobayer & Swapnil!)
     {
-      pos: new THREE.Vector3(-56.75, PLAZA_Y, -316.25),
-      yaw: 0,
+      pos: new THREE.Vector3(-55.3, PLAZA_Y, -317.95),
+      yaw: 2.05,
       seated: true,
       activity: 'chat',
     },

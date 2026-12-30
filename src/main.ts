@@ -309,14 +309,14 @@ function quickTravel(target: QuickTravelTarget): void {
     cameraController.setAngles(-1.57, 0.28, 10.6);
     hud.showToast('TU Chemnitz Campus', 'Feuer & Chill circle with Foyez, Jami, Mehedi, Sunny & Masud!', 3.2);
   } else {
-    player.position.set(-63.05, getCombinedGroundHeight(-63.05, -314.6), -314.6);
-    player.yaw = 0;
-    player.group.rotation.y = 0;
+    player.position.set(-62.45, getCombinedGroundHeight(-62.45, -318.2), -318.2);
+    player.yaw = Math.PI;
+    player.group.rotation.y = Math.PI;
     player.velocity.set(0, 0, 0);
-    cameraController.setAngles(1.98, 0.28, 12.4);
+    cameraController.setAngles(-0.28, 0.17, 10.6);
     hud.showToast(
       'Theaterplatz Long Table',
-      'Press [E] to sit with Anas, Sooha, Jannatul, Aurpy, Rajeet, Shakil, Swapnil, Jobayer, Mahi & Mizan!',
+      'Press [E] to sit next to Rajeet! Mahi & Shakil • Jobayer, Mizan & Swapnil • Aurpy taking photos!',
       4.2
     );
   }
@@ -344,22 +344,22 @@ function handleReunionAction(action: ReunionAction): void {
       }
       const sp = theaterplatz.siamPhotoSpot;
       player.setSelfieMode(true, sp.pos, sp.yaw);
-      cameraController.setMode('PLAY');
-      cameraController.setAngles(
-        theaterplatz.photoCameraPos.yaw,
-        theaterplatz.photoCameraPos.pitch,
-        theaterplatz.photoCameraPos.dist
+      cameraController.setSelfieCamera(
+        new THREE.Vector3(-57.3, 2.38, -341.0),
+        new THREE.Vector3(-62.2, 1.48, -347.8)
       );
     } else if (next === 'cafe') {
       player.setSelfieMode(false);
+      cameraController.setMode('PLAY');
       const sc = theaterplatz.siamCafeSpot;
-      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -314.7), -314.7);
+      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -318.2), -318.2);
       player.yaw = sc.yaw;
       player.group.rotation.y = sc.yaw;
       player.velocity.set(0, 0, 0);
-      cameraController.setAngles(1.98, 0.28, 12.4);
+      cameraController.setAngles(-0.28, 0.17, 10.6);
     } else {
       player.setSelfieMode(false);
+      cameraController.setMode('PLAY');
     }
     return;
   }
@@ -733,13 +733,14 @@ function computeActiveInteractable(): Interactable | null {
       consider({
         ...reunionInt,
         onInteract: () => {
-          benchStandPos.set(-63.05, 0.16, -314.7);
+          benchStandPos.set(-62.45, 0.16, -318.0);
           player.setSitting(true, theaterplatz.siamCafeSpot.pos, theaterplatz.siamCafeSpot.yaw);
-          cameraController.setAngles(1.98, 0.28, 11.4);
+          cameraController.setMode('PLAY');
+          cameraController.setAngles(-0.28, 0.17, 10.6);
           sound.playCheersClink();
           hud.showToast(
             'Theaterplatz Table',
-            'Seated with everyone! Drag to orbit or press [1]-[3] / [P]!',
+            'Seated beside Rajeet! Drag to orbit or press [1]-[3] / [P]!',
             3.8
           );
         },
@@ -797,6 +798,7 @@ function animate(now: number): void {
       (input.forward !== 0 || input.right !== 0 || input.jump)
     ) {
       player.setSelfieMode(false);
+      cameraController.setMode('PLAY');
     }
   } else {
     jumpQueued = false;
@@ -975,8 +977,8 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   bib: { x: 12.5, z: -305, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 14.0 },
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
   squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
-  theaterplatz: { x: -63.05, z: -314.6, yaw: 0, cYaw: 1.98, cPitch: 0.28, cDist: 12.4 },
-  'reunion-photo': { x: -62.0, z: -343.2, yaw: Math.PI, cYaw: 0, cPitch: 0.06, cDist: 16.4 },
+  theaterplatz: { x: -62.45, z: -318.2, yaw: Math.PI, cYaw: -0.28, cPitch: 0.17, cDist: 10.6 },
+  'reunion-photo': { x: -58.3, z: -343.6, yaw: Math.PI - 0.36, cYaw: 0, cPitch: 0.06, cDist: 16.4 },
 };
 
 const qaApi = {
@@ -1016,5 +1018,9 @@ if (initialView && qaViews[initialView]) {
     }
     const sp = theaterplatz.siamPhotoSpot;
     player.setSelfieMode(true, sp.pos, sp.yaw);
+    cameraController.setSelfieCamera(
+      new THREE.Vector3(-57.3, 2.38, -341.0),
+      new THREE.Vector3(-62.2, 1.48, -347.8)
+    );
   }
 }

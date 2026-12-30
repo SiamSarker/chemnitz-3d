@@ -533,7 +533,7 @@ function buildFriendEntity(profile: FriendProfile, index: number, seat: SquadSea
   });
   const nameBadge = new THREE.Sprite(badgeMat);
   nameBadge.position.set(0, SEATED_BADGE_Y, 0);
-  nameBadge.scale.set(1.22, 0.29, 1);
+  nameBadge.scale.set(1.06, 0.23, 1);
   group.add(nameBadge);
 
   return {
