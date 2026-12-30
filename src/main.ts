@@ -358,6 +358,10 @@ function handleReunionAction(action: ReunionAction): void {
       player.velocity.set(0, 0, 0);
       cameraController.setAngles(0.72, 0.3, 11.8);
     } else {
+      if (player.sitting) {
+        player.setSitting(false, benchStandPos);
+        sittingInCircle = false;
+      }
       player.setSelfieMode(false);
       cameraController.setMode('PLAY');
     }
@@ -978,6 +982,7 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
   squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
   theaterplatz: { x: -63.1, z: -322.6, yaw: Math.PI, cYaw: 0.72, cPitch: 0.3, cDist: 11.8 },
+  'reunion-mingle': { x: -62.0, z: -333.5, yaw: 0, cYaw: 0.15, cPitch: 0.24, cDist: 13.5 },
   'reunion-photo': { x: -64.9, z: -343.4, yaw: Math.PI - 0.14, cYaw: 0, cPitch: 0.06, cDist: 16.4 },
 };
 
@@ -1022,5 +1027,10 @@ if (initialView && qaViews[initialView]) {
       new THREE.Vector3(-65.0, 2.22, -340.6),
       new THREE.Vector3(-61.9, 1.48, -347.8)
     );
+  } else if (initialView === 'reunion-mingle') {
+    reunion.setFormation('roam');
+    for (let i = 0; i < 55; i++) {
+      reunion.update(0.05, i * 0.05, player.position, true, () => {});
+    }
   }
 }

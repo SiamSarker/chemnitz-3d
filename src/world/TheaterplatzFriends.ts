@@ -13,6 +13,7 @@ import { createNameBadgeTexture } from '../utils/textures';
 type FriendActivity = 'teach' | 'tech' | 'music' | 'camera' | 'coffee' | 'chat' | 'couple';
 type FriendGender = 'male' | 'female';
 type MingleState = 'seated' | 'walking_out' | 'mingling' | 'walking_back';
+type RoamState = 'walking' | 'chatting_friend' | 'chatting_player' | 'stroll_pause';
 type FriendStyle =
   | 'anas'
   | 'sooha'
@@ -75,6 +76,10 @@ interface FriendEntity {
   seatYaw: number;
   mingleState: MingleState;
   mingleTimer: number;
+  roamState: RoamState;
+  roamTimer: number;
+  chatPartnerIndex: number;
+  playerGreetCooldown: number;
   waypoints: THREE.Vector3[];
   moving: boolean;
   walkCycle: number;
@@ -105,6 +110,7 @@ const WEST_CLEAR_X = -69.2;
 const EAST_CLEAR_X = -54.8;
 
 const WALK_SPEED = 5.2;
+const ROAM_WALK_SPEED = 2.35;
 const INTERACT_RADIUS = 3.6;
 const TABLE_INTERACT_RADIUS = 3.8;
 const SKIT_SPACING = 2.4;
@@ -437,6 +443,65 @@ const MINGLE_STROLL_LINES: string[] = [
   'Gotta walk off Anas’s surprise architectural lecture for a minute!',
   'Best long table adda in all of Chemnitz, hands down!',
 ];
+
+interface PairDialogue {
+  pair?: [number, number];
+  a: string;
+  b: string;
+}
+
+const PAIR_DIALOGUES: PairDialogue[] = [
+  {
+    pair: [0, 1],
+    a: 'Look at the Opernhaus symmetry, Sooha — textbook Neo-Baroque!',
+    b: 'Husband, take one breath without lecturing! Come look at the fountain instead!',
+  },
+  {
+    pair: [4, 9],
+    a: 'Bro, I swear the fountain water physics are smoother than uni lab PCs.',
+    b: 'Haha classic Rajeet! Let’s just enjoy Chemnitz before you inspect the Wi-Fi too!',
+  },
+  {
+    pair: [8, 5],
+    a: 'Walking past St.-Petri-Kirche feels like we’re in a postcard!',
+    b: 'For real, Mahi! Way better view than the morning traffic back home!',
+  },
+  {
+    pair: [3, 2],
+    a: 'Jannatul, my jet lag is gone the moment we started strolling together!',
+    b: 'Same Aurpy! Wait till Swapnil starts playing by the Opernhaus steps!',
+  },
+  {
+    pair: [6, 7],
+    a: 'Jobayer, snap a candid walking shot right in front of those columns!',
+    b: 'Already framing it, bro — golden hour light hits that guitar perfectly!',
+  },
+  {
+    a: 'Remember pacing the campus corridor right before viva exams?',
+    b: 'Haha now we’re pacing Theaterplatz with zero exams and full adda!',
+  },
+  {
+    a: 'This stroll around the fountain feels SO peaceful — we should do this more!',
+    b: '100%! Wait till Siam catches up and joins the conversation!',
+  },
+  {
+    a: 'Who’s up for another round of hot cha and singara after this lap?',
+    b: 'Don’t even ask twice — race you back past the Opernhaus!',
+  },
+];
+
+const BUDDY_PREFERENCE: Record<number, number> = {
+  0: 1,
+  1: 0,
+  2: 3,
+  3: 2,
+  4: 9,
+  9: 4,
+  5: 8,
+  8: 5,
+  6: 7,
+  7: 6,
+};
 
 const GROUP_CHEER_TOASTS: Array<{ name: string; text: string }> = [
   {
@@ -1102,6 +1167,10 @@ function buildFriendEntity(
     seatYaw: anchor.yaw,
     mingleState: anchor.seated ? 'seated' : 'mingling',
     mingleTimer: 0,
+    roamState: 'walking',
+    roamTimer: 0,
+    chatPartnerIndex: -1,
+    playerGreetCooldown: 0,
     waypoints: [],
     moving: false,
     walkCycle: index * 0.7,
@@ -1240,6 +1309,9 @@ export function createTheaterplatzFriends(
   let lastSpeakerIndex = -1;
   let cafeMingleCooldown = 10.5 + Math.random() * 3.5;
   let mingleLineCursor = 0;
+  let pairChatToastCooldown = 0;
+  let playerApproachToastCooldown = 0;
+  let pairDialogueCursor = 0;
 
   const friends: FriendEntity[] = FRIEND_PROFILES.map((profile, idx) => {
     const anchor = getAnchorFor('cafe', idx);
@@ -1277,6 +1349,8 @@ export function createTheaterplatzFriends(
       friend.seatPos.copy(anchor.pos);
       friend.seatYaw = anchor.yaw;
       friend.mingleTimer = 0;
+      friend.chatPartnerIndex = -1;
+      friend.playerGreetCooldown = 0;
 
       if (snapImmediately) {
         friend.pos.copy(anchor.pos);
@@ -1284,6 +1358,8 @@ export function createTheaterplatzFriends(
         friend.waypoints = [];
         friend.moving = false;
         friend.mingleState = nextSeated ? 'seated' : 'mingling';
+        friend.roamState = f === 'roam' ? 'stroll_pause' : 'walking';
+        friend.roamTimer = f === 'roam' ? 0.8 + (friend.index % 5) * 0.65 : 0;
         friend.turnTimer = 0;
         friend.waveTimer = 0;
         friend.talkTimer = 0;
@@ -1313,10 +1389,14 @@ export function createTheaterplatzFriends(
           );
           friend.moving = true;
           friend.mingleState = nextSeated ? 'walking_back' : 'mingling';
+          friend.roamState = 'walking';
+          friend.roamTimer = 0.8 + (friend.index % 5) * 0.65;
         } else {
           friend.waypoints = [];
           friend.moving = false;
           friend.mingleState = nextSeated ? 'seated' : 'mingling';
+          friend.roamState = f === 'roam' ? 'stroll_pause' : 'walking';
+          friend.roamTimer = f === 'roam' ? 0.8 + (friend.index % 5) * 0.65 : 0;
         }
         friend.turnTimer = 0;
       }
@@ -1479,6 +1559,211 @@ export function createTheaterplatzFriends(
     return true;
   };
 
+  const isSafeRoamPoint = (x: number, z: number): boolean => {
+    if (x < -76.5 || x > -50.2 || z < -343.5 || z > -313.5) return false;
+    if (isInsideTableBox(x, z, 0.95)) return false;
+    const fx = x - FOUNTAIN_X;
+    const fz = z - FOUNTAIN_Z;
+    if (fx * fx + fz * fz < 4.2 * 4.2) return false;
+    // Stay clear of café bistro tables on east side
+    if (x >= -50.5 && x <= -41.5 && z >= -327.0 && z <= -314.5) return false;
+    return true;
+  };
+
+  const pickRoamWalkTarget = (friend: FriendEntity): THREE.Vector3 => {
+    const scenicPool: Array<[number, number]> = [
+      // Opernhaus promenade
+      [-68.0, -340.5],
+      [-62.0, -341.2],
+      [-56.0, -340.2],
+      [-52.0, -338.0],
+      // Around the fountain perimeter
+      [-70.5, -332.5],
+      [-68.5, -327.0],
+      [-55.0, -332.0],
+      [-53.2, -326.8],
+      [-62.0, -334.0],
+      [-58.0, -335.5],
+      [-66.5, -335.5],
+      // St.-Petri-Kirche plaza side
+      [-74.5, -335.0],
+      [-74.2, -325.5],
+      [-73.5, -319.5],
+      // North/south open plaza around dining pavilion
+      [-68.5, -323.5],
+      [-56.0, -323.2],
+      [-64.5, -315.2],
+      [-57.5, -315.2],
+      [-70.5, -315.8],
+      [-52.8, -316.0],
+    ];
+
+    const valid: THREE.Vector3[] = [];
+    for (const [cx, cz] of scenicPool) {
+      if (!isSafeRoamPoint(cx, cz)) continue;
+      if (Math.hypot(cx - friend.pos.x, cz - friend.pos.z) < 3.5) continue;
+      let tooClose = false;
+      for (const other of friends) {
+        if (other.index === friend.index) continue;
+        if (Math.hypot(cx - other.targetPos.x, cz - other.targetPos.z) < 1.7) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (!tooClose) valid.push(makeWaypoint(cx, cz));
+    }
+
+    if (valid.length === 0) {
+      // Fallback: sample random safe points inside grand square
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const rx = -75.0 + Math.random() * 24.0;
+        const rz = -342.0 + Math.random() * 27.5;
+        if (isSafeRoamPoint(rx, rz) && Math.hypot(rx - friend.pos.x, rz - friend.pos.z) >= 3.5) {
+          return makeWaypoint(rx, rz);
+        }
+      }
+      return makeWaypoint(-62.0, -334.0);
+    }
+
+    return valid[Math.floor(Math.random() * valid.length)];
+  };
+
+  const findChatPartner = (friend: FriendEntity): FriendEntity | null => {
+    const preferredIdx = BUDDY_PREFERENCE[friend.index];
+    if (preferredIdx !== undefined) {
+      const buddy = friends[preferredIdx];
+      if (
+        buddy &&
+        buddy.index !== friend.index &&
+        buddy.chatPartnerIndex === -1 &&
+        (buddy.roamState === 'stroll_pause' || buddy.roamState === 'walking') &&
+        Math.hypot(buddy.pos.x - friend.pos.x, buddy.pos.z - friend.pos.z) <= 14.0
+      ) {
+        return buddy;
+      }
+    }
+
+    const candidates = friends.filter(
+      (other) =>
+        other.index !== friend.index &&
+        other.chatPartnerIndex === -1 &&
+        (other.roamState === 'stroll_pause' || other.roamState === 'walking') &&
+        Math.hypot(other.pos.x - friend.pos.x, other.pos.z - friend.pos.z) <= 14.0
+    );
+    if (candidates.length === 0) return null;
+    candidates.sort(
+      (a, b) =>
+        Math.hypot(a.pos.x - friend.pos.x, a.pos.z - friend.pos.z) -
+        Math.hypot(b.pos.x - friend.pos.x, b.pos.z - friend.pos.z)
+    );
+    return candidates[Math.floor(Math.random() * Math.min(2, candidates.length))];
+  };
+
+  const detachChatPartner = (friend: FriendEntity) => {
+    if (friend.chatPartnerIndex >= 0 && friend.chatPartnerIndex < friends.length) {
+      const partner = friends[friend.chatPartnerIndex];
+      if (partner.chatPartnerIndex === friend.index) {
+        partner.chatPartnerIndex = -1;
+        if (partner.roamState === 'chatting_friend') {
+          partner.roamState = 'stroll_pause';
+          partner.roamTimer = 0.8 + Math.random() * 1.0;
+        }
+      }
+    }
+    friend.chatPartnerIndex = -1;
+  };
+
+  const startRoamWalk = (friend: FriendEntity) => {
+    detachChatPartner(friend);
+
+    if (Math.random() < 0.55) {
+      const partner = findChatPartner(friend);
+      if (partner) {
+        // Pick a safe spot 1.55m away from partner
+        let chosenSpot: THREE.Vector3 | null = null;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + Math.random() * 0.25;
+          const sx = partner.pos.x + Math.cos(a) * 1.55;
+          const sz = partner.pos.z + Math.sin(a) * 1.55;
+          if (isSafeRoamPoint(sx, sz)) {
+            chosenSpot = makeWaypoint(sx, sz);
+            break;
+          }
+        }
+        if (chosenSpot) {
+          friend.chatPartnerIndex = partner.index;
+          partner.chatPartnerIndex = friend.index;
+          partner.roamState = 'stroll_pause';
+          partner.roamTimer = Math.max(partner.roamTimer, 5.5);
+          partner.moving = false;
+          partner.waypoints = [];
+          partner.targetYaw = Math.atan2(-(friend.pos.x - partner.pos.x), -(friend.pos.z - partner.pos.z));
+
+          friend.waypoints = buildWaypoints(
+            friend.pos.x,
+            friend.pos.z,
+            false,
+            chosenSpot.x,
+            chosenSpot.z,
+            false
+          );
+          friend.targetPos.copy(chosenSpot);
+          friend.roamState = 'walking';
+          friend.moving = true;
+          friend.turnTimer = 0;
+          return;
+        }
+      }
+    }
+
+    const dest = pickRoamWalkTarget(friend);
+    friend.waypoints = buildWaypoints(friend.pos.x, friend.pos.z, false, dest.x, dest.z, false);
+    friend.targetPos.copy(dest);
+    friend.roamState = 'walking';
+    friend.moving = true;
+    friend.turnTimer = 0;
+  };
+
+  const triggerPairDialogue = (
+    a: FriendEntity,
+    b: FriendEntity,
+    onSpeak: (name: string, text: string) => void
+  ) => {
+    let chosen: PairDialogue | null = null;
+    for (const d of PAIR_DIALOGUES) {
+      if (!d.pair) continue;
+      if (
+        (d.pair[0] === a.index && d.pair[1] === b.index) ||
+        (d.pair[0] === b.index && d.pair[1] === a.index)
+      ) {
+        chosen = d;
+        break;
+      }
+    }
+    const first = chosen?.pair ? friends[chosen.pair[0]] : a;
+    const second = chosen?.pair ? friends[chosen.pair[1]] : b;
+    const genericPool = PAIR_DIALOGUES.filter((d) => !d.pair);
+    const dialogue = chosen ?? genericPool[pairDialogueCursor % genericPool.length];
+    pairDialogueCursor += 1;
+
+    first.talkTimer = 2.2;
+    lastSpeakerIndex = first.index;
+    emitSparkle(first, 0xbae6fd, 6);
+    onSpeak(first.profile.name, dialogue.a);
+
+    skitQueue = [
+      {
+        friendIndex: second.index,
+        text: dialogue.b,
+        delay: SKIT_SPACING,
+        sparkle: true,
+      },
+    ];
+    skitTimer = SKIT_SPACING;
+    pairChatToastCooldown = 6.5;
+    ambientTimer = Math.max(ambientTimer, 7.5);
+  };
+
   const pickMingleTarget = (friend: FriendEntity, playerPos: THREE.Vector3): THREE.Vector3 => {
     const candidates: THREE.Vector3[] = [];
     // Prefer strolling near Siam when Siam is hanging out near the plaza
@@ -1556,6 +1841,37 @@ export function createTheaterplatzFriends(
       friend.pos.y += (groundY - friend.pos.y) * Math.min(1, dt * 14);
       const wasMoving = friend.moving;
       friend.moving = false;
+
+      if (wasMoving && formation === 'roam') {
+        if (friend.chatPartnerIndex >= 0 && friend.chatPartnerIndex < friends.length) {
+          const partner = friends[friend.chatPartnerIndex];
+          const chatDur = 4.0 + Math.random() * 1.6;
+          friend.roamState = 'chatting_friend';
+          friend.roamTimer = chatDur;
+          partner.roamState = 'chatting_friend';
+          partner.roamTimer = chatDur;
+          partner.moving = false;
+          partner.waypoints = [];
+          friend.targetYaw = Math.atan2(
+            -(partner.pos.x - friend.pos.x),
+            -(partner.pos.z - friend.pos.z)
+          );
+          partner.targetYaw = Math.atan2(
+            -(friend.pos.x - partner.pos.x),
+            -(friend.pos.z - partner.pos.z)
+          );
+          friend.turnTimer = 0;
+          partner.turnTimer = 0;
+          friend.talkTimer = 2.2;
+          partner.talkTimer = 0.8;
+          if (skitQueue.length === 0 && pairChatToastCooldown <= 0) {
+            triggerPairDialogue(friend, partner, onSpeak);
+          }
+        } else {
+          friend.roamState = 'stroll_pause';
+          friend.roamTimer = 1.0 + Math.random() * 1.4;
+        }
+      }
 
       if (wasMoving && formation === 'cafe') {
         if (friend.mingleState === 'walking_out') {
@@ -1646,8 +1962,35 @@ export function createTheaterplatzFriends(
       }
     }
 
+    // Gentle personal-space separation steering while strolling in Mingle ('roam') mode
+    if (formation === 'roam') {
+      let sepX = 0;
+      let sepZ = 0;
+      for (const other of friends) {
+        if (other.index === friend.index) continue;
+        const ox = friend.pos.x - other.pos.x;
+        const oz = friend.pos.z - other.pos.z;
+        const oDist = Math.hypot(ox, oz);
+        if (oDist > 0.01 && oDist < 1.15) {
+          const push = (1.15 - oDist) / 1.15;
+          sepX += (ox / oDist) * push * 0.65;
+          sepZ += (oz / oDist) * push * 0.65;
+        }
+      }
+      if (sepX !== 0 || sepZ !== 0) {
+        steerX += sepX;
+        steerZ += sepZ;
+        const sLen = Math.hypot(steerX, steerZ);
+        if (sLen > 1e-4) {
+          steerX /= sLen;
+          steerZ /= sLen;
+        }
+      }
+    }
+
     const isIntermediateWaypoint = friend.waypoints.length > 1;
-    const baseSpeed = formation === 'cafe' ? 3.2 : WALK_SPEED;
+    const baseSpeed =
+      formation === 'cafe' ? 3.2 : formation === 'roam' ? ROAM_WALK_SPEED : WALK_SPEED;
     const speed =
       !isIntermediateWaypoint && dist < 1.2 ? baseSpeed * Math.max(0.45, dist / 1.2) : baseSpeed;
     const step = Math.min(dist, speed * dt);
@@ -1971,6 +2314,23 @@ export function createTheaterplatzFriends(
       }
     }
 
+    // Lively conversational arm gestures & nodding during Mingle pair/player chats
+    if (
+      formation === 'roam' &&
+      !friend.moving &&
+      (friend.roamState === 'chatting_friend' || friend.roamState === 'chatting_player')
+    ) {
+      headX += Math.sin(elapsed * 4.2 + p) * 0.07;
+      torsoY += Math.sin(elapsed * 2.1 + p) * 0.08;
+      if (friend.profile.style !== 'rajeet' && friend.profile.style !== 'swapnil') {
+        rArmX = 0.36 + Math.sin(elapsed * 3.8 + p) * 0.22;
+        rArmZ = 0.18 + Math.cos(elapsed * 2.4 + p) * 0.1;
+        rForeX = 0.52 + Math.sin(elapsed * 4.6 + p) * 0.22;
+        lArmX = 0.22 + Math.cos(elapsed * 2.9 + p) * 0.12;
+        lForeX = 0.38 + Math.cos(elapsed * 3.4 + p) * 0.14;
+      }
+    }
+
     // Look gently toward whoever spoke last, Anas/Sooha glancing at each other, or nearby Siam!
     if (!isPhoto && lastSpeakerIndex !== friend.index) {
       let gazeTargetPos: THREE.Vector3 | null = null;
@@ -2050,6 +2410,12 @@ export function createTheaterplatzFriends(
     if (groupWaveTimer > 0) {
       groupWaveTimer = Math.max(0, groupWaveTimer - safeDt);
     }
+    if (pairChatToastCooldown > 0) {
+      pairChatToastCooldown = Math.max(0, pairChatToastCooldown - safeDt);
+    }
+    if (playerApproachToastCooldown > 0) {
+      playerApproachToastCooldown = Math.max(0, playerApproachToastCooldown - safeDt);
+    }
 
     // Process queued comedy skit lines (zero setTimeout leaks!)
     if (skitQueue.length > 0) {
@@ -2121,6 +2487,73 @@ export function createTheaterplatzFriends(
       if (friend.waveTimer > 0) friend.waveTimer = Math.max(0, friend.waveTimer - safeDt);
       if (friend.talkTimer > 0) friend.talkTimer = Math.max(0, friend.talkTimer - safeDt);
       if (friend.turnTimer > 0) friend.turnTimer = Math.max(0, friend.turnTimer - safeDt);
+      if (friend.playerGreetCooldown > 0) {
+        friend.playerGreetCooldown = Math.max(0, friend.playerGreetCooldown - safeDt);
+      }
+
+      // Lively Mingle ('roam') AI: continuous strolling, pair conversations & proximity greetings to Siam
+      if (formation === 'roam') {
+        const pdx = playerPos.x - friend.pos.x;
+        const pdz = playerPos.z - friend.pos.z;
+        const pDist = Math.hypot(pdx, pdz);
+
+        // Proximity auto-talk when Siam walks near a friend
+        if (
+          inPlaza &&
+          pDist <= 3.3 &&
+          friend.roamState !== 'chatting_player' &&
+          friend.playerGreetCooldown <= 0
+        ) {
+          detachChatPartner(friend);
+          friend.moving = false;
+          friend.waypoints = [];
+          friend.roamState = 'chatting_player';
+          friend.roamTimer = 4.2;
+          friend.playerGreetCooldown = 12.0;
+          friend.waveTimer = 1.6;
+          friend.talkTimer = 2.6;
+          friend.turnTimer = 0;
+          friend.targetYaw = Math.atan2(-pdx, -pdz);
+          lastSpeakerIndex = friend.index;
+          if (playerApproachToastCooldown <= 0) {
+            const line =
+              friend.profile.chatLines[friend.chatCursor % friend.profile.chatLines.length];
+            friend.chatCursor += 1;
+            sound.playLaughChime();
+            emitSparkle(friend, 0xfde68a, 10);
+            onSpeak(friend.profile.name, line);
+            playerApproachToastCooldown = 3.2;
+            ambientTimer = Math.max(ambientTimer, 6.5);
+          }
+        }
+
+        if (friend.roamState === 'chatting_player' && !friend.moving) {
+          friend.roamTimer -= safeDt;
+          friend.targetYaw = Math.atan2(-pdx, -pdz);
+          if (pDist > 4.8 || friend.roamTimer <= 0) {
+            friend.waveTimer = 0.9;
+            startRoamWalk(friend);
+          }
+        } else if (friend.roamState === 'chatting_friend' && !friend.moving) {
+          friend.roamTimer -= safeDt;
+          if (friend.chatPartnerIndex >= 0 && friend.chatPartnerIndex < friends.length) {
+            const partner = friends[friend.chatPartnerIndex];
+            friend.targetYaw = Math.atan2(
+              -(partner.pos.x - friend.pos.x),
+              -(partner.pos.z - friend.pos.z)
+            );
+          }
+          if (friend.roamTimer <= 0) {
+            detachChatPartner(friend);
+            startRoamWalk(friend);
+          }
+        } else if (friend.roamState === 'stroll_pause' && !friend.moving) {
+          friend.roamTimer -= safeDt;
+          if (friend.roamTimer <= 0) {
+            startRoamWalk(friend);
+          }
+        }
+      }
 
       // Handle lingering duration before walking smoothly back around the table to their seat
       if (formation === 'cafe' && friend.mingleState === 'mingling' && !friend.moving) {
@@ -2166,6 +2599,8 @@ export function createTheaterplatzFriends(
     groupWaveTimer = 0;
     ambientTimer = 7.8;
     cafeMingleCooldown = 10.5 + Math.random() * 3.5;
+    pairChatToastCooldown = 0;
+    playerApproachToastCooldown = 0;
     lastSpeakerIndex = -1;
     applyFormationTargets('cafe', true);
   };
