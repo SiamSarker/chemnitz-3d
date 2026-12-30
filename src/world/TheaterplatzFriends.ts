@@ -1422,8 +1422,8 @@ export function createTheaterplatzFriends(
     // Seed two relaxed casual talking pairs when entering Mingle ('roam')
     if (f === 'roam') {
       const seedPairs: Array<[number, number, [number, number], [number, number], number]> = [
-        [0, 1, [-64.5, -340.5], [-62.9, -340.5], 12.5], // Anas & Sooha near Opernhaus steps
-        [8, 5, [-56.0, -333.2], [-54.5, -333.2], 14.0], // Mahi & Shakil east of fountain
+        [0, 1, [-65.2, -340.6], [-63.4, -340.6], 12.5], // Anas & Sooha north of fountain
+        [8, 5, [-72.0, -325.2], [-70.2, -325.2], 14.0], // Mahi & Shakil southwest of fountain
       ];
       for (const [idxA, idxB, [ax, az], [bx, bz], dur] of seedPairs) {
         const fa = friends[idxA];
@@ -1643,6 +1643,26 @@ export function createTheaterplatzFriends(
     return true;
   };
 
+  const isClearOfOtherFriends = (
+    x: number,
+    z: number,
+    ignoreA: number,
+    ignoreB: number,
+    minDist: number
+  ): boolean => {
+    const minSq = minDist * minDist;
+    for (const other of friends) {
+      if (other.index === ignoreA || other.index === ignoreB) continue;
+      const pdx = x - other.pos.x;
+      const pdz = z - other.pos.z;
+      if (pdx * pdx + pdz * pdz < minSq) return false;
+      const tdx = x - other.targetPos.x;
+      const tdz = z - other.targetPos.z;
+      if (tdx * tdx + tdz * tdz < minSq) return false;
+    }
+    return true;
+  };
+
   const pickRoamWalkTarget = (friend: FriendEntity): THREE.Vector3 => {
     const scenicPool: Array<[number, number]> = [
       // Opernhaus promenade
@@ -1675,23 +1695,21 @@ export function createTheaterplatzFriends(
     for (const [cx, cz] of scenicPool) {
       if (!isSafeRoamPoint(cx, cz)) continue;
       if (Math.hypot(cx - friend.pos.x, cz - friend.pos.z) < 3.5) continue;
-      let tooClose = false;
-      for (const other of friends) {
-        if (other.index === friend.index) continue;
-        if (Math.hypot(cx - other.targetPos.x, cz - other.targetPos.z) < 1.7) {
-          tooClose = true;
-          break;
-        }
-      }
-      if (!tooClose) valid.push(makeWaypoint(cx, cz));
+      if (!isClearOfOtherFriends(cx, cz, friend.index, -1, 3.0)) continue;
+      valid.push(makeWaypoint(cx, cz));
     }
 
     if (valid.length === 0) {
       // Fallback: sample random safe points inside grand square
-      for (let attempt = 0; attempt < 24; attempt++) {
+      for (let attempt = 0; attempt < 32; attempt++) {
         const rx = -75.0 + Math.random() * 24.0;
         const rz = -342.0 + Math.random() * 27.5;
-        if (isSafeRoamPoint(rx, rz) && Math.hypot(rx - friend.pos.x, rz - friend.pos.z) >= 3.5) {
+        const minClear = attempt < 18 ? 3.0 : 2.0;
+        if (
+          isSafeRoamPoint(rx, rz) &&
+          Math.hypot(rx - friend.pos.x, rz - friend.pos.z) >= 3.0 &&
+          isClearOfOtherFriends(rx, rz, friend.index, -1, minClear)
+        ) {
           return makeWaypoint(rx, rz);
         }
       }
@@ -1710,7 +1728,8 @@ export function createTheaterplatzFriends(
         buddy.index !== friend.index &&
         buddy.chatPartnerIndex === -1 &&
         (buddy.roamState === 'stroll_pause' || buddy.roamState === 'walking') &&
-        Math.hypot(buddy.pos.x - friend.pos.x, buddy.pos.z - friend.pos.z) <= 14.0
+        Math.hypot(buddy.pos.x - friend.pos.x, buddy.pos.z - friend.pos.z) <= 14.0 &&
+        isClearOfOtherFriends(buddy.pos.x, buddy.pos.z, friend.index, buddy.index, 2.8)
       ) {
         return buddy;
       }
@@ -1721,7 +1740,8 @@ export function createTheaterplatzFriends(
         other.index !== friend.index &&
         other.chatPartnerIndex === -1 &&
         (other.roamState === 'stroll_pause' || other.roamState === 'walking') &&
-        Math.hypot(other.pos.x - friend.pos.x, other.pos.z - friend.pos.z) <= 14.0
+        Math.hypot(other.pos.x - friend.pos.x, other.pos.z - friend.pos.z) <= 14.0 &&
+        isClearOfOtherFriends(other.pos.x, other.pos.z, friend.index, other.index, 2.8)
     );
     if (candidates.length === 0) return null;
     candidates.sort(
@@ -1752,13 +1772,16 @@ export function createTheaterplatzFriends(
     if (Math.random() < 0.72) {
       const partner = findChatPartner(friend);
       if (partner) {
-        // Pick a safe spot 1.55m away from partner
+        // Pick a safe, uncrowded spot 1.75m away from partner
         let chosenSpot: THREE.Vector3 | null = null;
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2 + Math.random() * 0.25;
-          const sx = partner.pos.x + Math.cos(a) * 1.55;
-          const sz = partner.pos.z + Math.sin(a) * 1.55;
-          if (isSafeRoamPoint(sx, sz)) {
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + Math.random() * 0.2;
+          const sx = partner.pos.x + Math.cos(a) * 1.75;
+          const sz = partner.pos.z + Math.sin(a) * 1.75;
+          if (
+            isSafeRoamPoint(sx, sz) &&
+            isClearOfOtherFriends(sx, sz, friend.index, partner.index, 2.8)
+          ) {
             chosenSpot = makeWaypoint(sx, sz);
             break;
           }
@@ -2054,7 +2077,7 @@ export function createTheaterplatzFriends(
       }
     }
 
-    // Gentle personal-space separation steering while strolling in Mingle ('roam') mode
+    // Stronger personal-space separation steering while strolling in Mingle ('roam') mode
     if (formation === 'roam') {
       let sepX = 0;
       let sepZ = 0;
@@ -2063,11 +2086,20 @@ export function createTheaterplatzFriends(
         const ox = friend.pos.x - other.pos.x;
         const oz = friend.pos.z - other.pos.z;
         const oDist = Math.hypot(ox, oz);
-        if (oDist > 0.01 && oDist < 1.15) {
-          const push = (1.15 - oDist) / 1.15;
-          sepX += (ox / oDist) * push * 0.65;
-          sepZ += (oz / oDist) * push * 0.65;
+        if (oDist > 0.01 && oDist < 1.8) {
+          const push = (1.8 - oDist) / 1.8;
+          sepX += (ox / oDist) * push * 1.15;
+          sepZ += (oz / oDist) * push * 1.15;
         }
+      }
+      // Also steer gently around Siam
+      const px = friend.pos.x - playerPos.x;
+      const pz = friend.pos.z - playerPos.z;
+      const pDist = Math.hypot(px, pz);
+      if (pDist > 0.01 && pDist < 1.5) {
+        const push = (1.5 - pDist) / 1.5;
+        sepX += (px / pDist) * push * 0.9;
+        sepZ += (pz / pDist) * push * 0.9;
       }
       if (sepX !== 0 || sepZ !== 0) {
         steerX += sepX;
@@ -2726,7 +2758,84 @@ export function createTheaterplatzFriends(
 
       updateMovement(friend, safeDt, playerPos, onSpeak);
       animateFriend(friend, elapsed, playerPos);
+    }
 
+    // Hard personal-space separation solver in Mingle ('roam') so friends never clump/overlap
+    if (formation === 'roam') {
+      const clampOutOfObstacles = (fr: FriendEntity) => {
+        const fx = fr.pos.x - FOUNTAIN_X;
+        const fz = fr.pos.z - FOUNTAIN_Z;
+        const fDist = Math.hypot(fx, fz);
+        if (fDist < FOUNTAIN_SAFE_RADIUS && fDist > 1e-4) {
+          fr.pos.x = FOUNTAIN_X + (fx / fDist) * FOUNTAIN_SAFE_RADIUS;
+          fr.pos.z = FOUNTAIN_Z + (fz / fDist) * FOUNTAIN_SAFE_RADIUS;
+        }
+        if (isInsideTableBox(fr.pos.x, fr.pos.z, 0)) {
+          const distN = Math.abs(fr.pos.z - TABLE_MIN_Z);
+          const distS = Math.abs(TABLE_MAX_Z - fr.pos.z);
+          const distW = Math.abs(fr.pos.x - TABLE_MIN_X);
+          const distE = Math.abs(TABLE_MAX_X - fr.pos.x);
+          const minD = Math.min(distN, distS, distW, distE);
+          if (minD === distN) fr.pos.z = TABLE_MIN_Z - 0.15;
+          else if (minD === distS) fr.pos.z = TABLE_MAX_Z + 0.15;
+          else if (minD === distW) fr.pos.x = TABLE_MIN_X - 0.15;
+          else fr.pos.x = TABLE_MAX_X + 0.15;
+        }
+      };
+
+      for (let i = 0; i < friends.length; i++) {
+        const a = friends[i];
+        for (let j = i + 1; j < friends.length; j++) {
+          const b = friends[j];
+          let dx = b.pos.x - a.pos.x;
+          let dz = b.pos.z - a.pos.z;
+          let dist = Math.hypot(dx, dz);
+          const isPartners = a.chatPartnerIndex === b.index && b.chatPartnerIndex === a.index;
+          const minDist = isPartners ? 1.55 : 1.45;
+          if (dist >= minDist) continue;
+          if (dist < 1e-4) {
+            const ang = (i + 1) * 1.1;
+            dx = Math.cos(ang);
+            dz = Math.sin(ang);
+            dist = 1;
+          }
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const overlap = minDist - dist;
+          const pushAmt = overlap > 0.35 ? overlap : Math.min(overlap, 3.5 * safeDt);
+          let wA = 0.5;
+          let wB = 0.5;
+          if (a.moving && !b.moving) {
+            wA = 0.75;
+            wB = 0.25;
+          } else if (!a.moving && b.moving) {
+            wA = 0.25;
+            wB = 0.75;
+          }
+          a.pos.x -= nx * pushAmt * wA;
+          a.pos.z -= nz * pushAmt * wA;
+          b.pos.x += nx * pushAmt * wB;
+          b.pos.z += nz * pushAmt * wB;
+          clampOutOfObstacles(a);
+          clampOutOfObstacles(b);
+        }
+
+        // Gentle buffer from Siam
+        const pdx = a.pos.x - playerPos.x;
+        const pdz = a.pos.z - playerPos.z;
+        const pDist = Math.hypot(pdx, pdz);
+        if (pDist > 1e-4 && pDist < 1.15) {
+          const overlap = 1.15 - pDist;
+          const pushAmt = overlap > 0.35 ? overlap : Math.min(overlap, 3.5 * safeDt);
+          a.pos.x += (pdx / pDist) * pushAmt;
+          a.pos.z += (pdz / pDist) * pushAmt;
+          clampOutOfObstacles(a);
+        }
+        a.pos.y = getGroundY(a.pos.x, a.pos.z);
+      }
+    }
+
+    for (const friend of friends) {
       friend.group.position.copy(friend.pos);
       friend.group.rotation.y = friend.yaw;
       const isSeatedPose =
