@@ -254,10 +254,14 @@ export class HUD {
               <div class="route-dot" data-el="route-dot"></div>
             </div>
           </div>
+        </div>
 
-          <div class="hud-keybar">
-            WASD Move &middot; Shift Sprint &middot; Space Jump &middot; B Bike &middot; F Bell &middot; E Interact &middot; G Glasses &middot; T Sky &middot; M Audio &middot; R Restart
-          </div>
+        <!-- Bottom-Left & Bottom-Right Compact Controls -->
+        <div class="hud-corner-hints hud-corner-left" aria-label="Movement controls">
+          <kbd>WASD</kbd> Move &middot; <kbd>Shift</kbd> Sprint &middot; <kbd>Space</kbd> Jump &middot; <kbd>B</kbd> Bike &middot; <kbd>F</kbd> Bell
+        </div>
+        <div class="hud-corner-hints hud-corner-right" aria-label="Action controls">
+          <kbd>E</kbd> Interact &middot; <kbd>1-4</kbd> Squad &middot; <kbd>G</kbd> Glasses &middot; <kbd>T</kbd> Sky &middot; <kbd>M</kbd> Audio &middot; <kbd>R</kbd> Reset
         </div>
       </div>
 

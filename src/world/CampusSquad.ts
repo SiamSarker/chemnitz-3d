@@ -152,7 +152,7 @@ const FRIEND_PROFILES: FriendProfile[] = [
     ],
   },
   {
-    name: 'Sani',
+    name: 'Sunny',
     jacketHex: 0x334155, // slate winter puffer
     jacketAccentHex: 0xf1f5f9,
     skinHex: 0xd19a72, // lighter-medium
@@ -186,7 +186,7 @@ const FRIEND_PROFILES: FriendProfile[] = [
     shoeHex: 0x1e3a8a,
     style: 'hoodie_scarf',
     lines: [
-      "Sani said he's fluent in German because he knows 'Feuer', 'Döner', and 'Mahlzeit'!",
+      "Sunny said he's fluent in German because he knows 'Feuer', 'Döner', and 'Mahlzeit'!",
       'Red scarf, blue hoodie, orange Feuer — I am basically a walking Chemnitz sunset.',
       'We tried to walk from ALDI back here schnell, then we spotted warm pastries and went full snail.',
       'Honestly, "Feuer & Chill" should be a mandatory 5-credit seminar at Hörsaalgebäude.',
@@ -198,7 +198,7 @@ const FRIEND_PROFILES: FriendProfile[] = [
     ],
     personalJokes: [
       'Siam, your entrance was straight-up cinematic. Did the sky turn golden just for you?',
-      'Bro, stay alert — Sani is 3 seconds away from asking if "Feuerzeug" means "fire toy."',
+      'Bro, stay alert — Sunny is 3 seconds away from asking if "Feuerzeug" means "fire toy."',
     ],
   },
 ];
@@ -221,7 +221,7 @@ const COMEDY_SKITS: Array<Array<{ friendIndex: number; text: string }>> = [
   [
     {
       friendIndex: 4,
-      text: "Guys, Sani says he's completely fluent in Chemnitz German now.",
+      text: "Guys, Sunny says he's completely fluent in Chemnitz German now.",
     },
     {
       friendIndex: 3,
@@ -399,7 +399,7 @@ function buildFriendEntity(profile: FriendProfile, index: number, seat: SquadSea
     addMesh(torsoPivot, new THREE.BoxGeometry(0.505, 0.045, 0.312), soleMat, 0, 0.43, 0);
     addMesh(torsoPivot, new THREE.CylinderGeometry(0.15, 0.17, 0.07, 8), accentMat, 0, 0.585, 0);
   } else if (profile.style === 'puffer_collar') {
-    // Sani: slate puffer with baffles, zipper & crisp white collar trim
+    // Sunny: slate puffer with baffles, zipper & crisp white collar trim
     addMesh(torsoPivot, new THREE.BoxGeometry(0.52, 0.13, 0.33), jacketMat, 0, 0.12, 0);
     addMesh(torsoPivot, new THREE.BoxGeometry(0.525, 0.13, 0.335), jacketMat, 0, 0.29, 0);
     addMesh(torsoPivot, new THREE.BoxGeometry(0.515, 0.12, 0.325), jacketMat, 0, 0.46, 0);
@@ -510,7 +510,7 @@ function buildFriendEntity(profile: FriendProfile, index: number, seat: SquadSea
     addMesh(headPivot, new THREE.BoxGeometry(0.048, 0.14, 0.2), hairMat, -0.16, 0.29, 0.02);
     addMesh(headPivot, new THREE.BoxGeometry(0.048, 0.14, 0.2), hairMat, 0.16, 0.29, 0.02);
   } else if (profile.style === 'puffer_collar') {
-    // Sani: crisp short dark hair
+    // Sunny: crisp short dark hair
     addMesh(headPivot, new THREE.BoxGeometry(0.33, 0.09, 0.32), hairMat, 0, 0.375, 0.008);
     addMesh(headPivot, new THREE.BoxGeometry(0.28, 0.045, 0.07), hairMat, 0, 0.345, -0.128);
     addMesh(headPivot, new THREE.BoxGeometry(0.32, 0.18, 0.095), hairMat, 0, 0.27, 0.118);

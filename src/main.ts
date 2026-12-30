@@ -538,7 +538,7 @@ function computeActiveInteractable(): Interactable | null {
     });
   }
 
-  // Campus Squad Hangout Circle (Foyez, Jami, Mehedi, Sani, Masud)
+  // Campus Squad Hangout Circle (Foyez, Jami, Mehedi, Sunny, Masud)
   const squadInt = squad.getInteractable(player.position, sittingInCircle);
   if (squadInt && squadInt.active) {
     if (squadInt.id === 'squad-sit') {
@@ -552,7 +552,7 @@ function computeActiveInteractable(): Interactable | null {
           sound.playCheersClink();
           hud.showToast(
             'Campus Squad • Feuer & Chill',
-            'Seated with Foyez, Jami, Mehedi, Sani & Masud! Use [1]-[4]!',
+            'Seated with Foyez, Jami, Mehedi, Sunny & Masud! Use [1]-[4]!',
             4.0
           );
         },
