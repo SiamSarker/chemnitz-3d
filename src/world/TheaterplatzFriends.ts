@@ -1851,6 +1851,16 @@ export function createTheaterplatzFriends(
           break;
         }
       }
+
+      // Lock every friend's torso steady & gaze directly toward Siam & his phone lens
+      torsoY = 0;
+      const pdx = playerPos.x - 0.2 - friend.pos.x;
+      const pdz = playerPos.z + 0.3 - friend.pos.z;
+      if (pdx * pdx + pdz * pdz > 0.04) {
+        const toSiam = Math.atan2(-pdx, -pdz);
+        const relYaw = wrapAngle(toSiam - friend.yaw);
+        headY = THREE.MathUtils.clamp(relYaw, -0.78, 0.78);
+      }
     } else {
       // Signature expressive idle animations
       switch (friend.activity) {

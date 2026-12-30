@@ -1901,24 +1901,35 @@ export function buildTheaterplatz(): TheaterplatzData {
     yaw: Math.PI - 0.14,
   };
 
+  // Helper angling seated friends squarely LEFT toward Siam & his phone lens
+  const selfieTargetX = -65.1;
+  const selfieTargetZ = -343.0;
+  const photoYawTowardSiam = (fx: number, fz: number): number => {
+    const toSiam = Math.atan2(-(selfieTargetX - fx), -(selfieTargetZ - fz));
+    let delta = toSiam - Math.PI;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    return Math.PI + delta * 0.75;
+  };
+
   // Tight cozy 3-tier seated huddle to the RIGHT & behind Siam so ALL 10 faces & badges stay crisp!
   const photoSpots: FriendAnchor[] = [
     // Lower Step (z = -346.2): Anas + Sooha, Mahi + Shakil
-    { pos: new THREE.Vector3(-63.0, gY(-63.0, -346.2), -346.2), yaw: Math.PI + 0.12, seated: true }, // 0 Anas
-    { pos: new THREE.Vector3(-61.7, gY(-61.7, -346.2), -346.2), yaw: Math.PI + 0.14, seated: true }, // 1 Sooha
+    { pos: new THREE.Vector3(-63.0, gY(-63.0, -346.2), -346.2), yaw: photoYawTowardSiam(-63.0, -346.2), seated: true }, // 0 Anas
+    { pos: new THREE.Vector3(-61.7, gY(-61.7, -346.2), -346.2), yaw: photoYawTowardSiam(-61.7, -346.2), seated: true }, // 1 Sooha
     // Middle Step (z = -348.2): staggered cleanly between Lower Step seats
-    { pos: new THREE.Vector3(-59.4, gY(-59.4, -348.2), -348.2), yaw: Math.PI + 0.18, seated: true }, // 2 Jannatul
-    { pos: new THREE.Vector3(-57.4, gY(-57.4, -348.2), -348.2), yaw: Math.PI + 0.22, seated: true }, // 3 Aurpy
-    { pos: new THREE.Vector3(-61.6, gY(-61.6, -348.2), -348.2), yaw: Math.PI + 0.12, seated: true }, // 4 Rajeet
+    { pos: new THREE.Vector3(-59.4, gY(-59.4, -348.2), -348.2), yaw: photoYawTowardSiam(-59.4, -348.2), seated: true }, // 2 Jannatul
+    { pos: new THREE.Vector3(-57.4, gY(-57.4, -348.2), -348.2), yaw: photoYawTowardSiam(-57.4, -348.2), seated: true }, // 3 Aurpy
+    { pos: new THREE.Vector3(-61.6, gY(-61.6, -348.2), -348.2), yaw: photoYawTowardSiam(-61.6, -348.2), seated: true }, // 4 Rajeet
     // Lower Step right side: Shakil beside Mahi
-    { pos: new THREE.Vector3(-58.6, gY(-58.6, -346.2), -346.2), yaw: Math.PI + 0.2, seated: true }, // 5 Shakil
+    { pos: new THREE.Vector3(-58.6, gY(-58.6, -346.2), -346.2), yaw: photoYawTowardSiam(-58.6, -346.2), seated: true }, // 5 Shakil
     // Upper Step (z = -350.2): Jobayer, Mizan, Swapnil clearly visible on top tier!
-    { pos: new THREE.Vector3(-56.2, gY(-56.2, -350.2), -350.2), yaw: Math.PI + 0.22, seated: true }, // 6 Swapnil
-    { pos: new THREE.Vector3(-62.6, gY(-62.6, -350.2), -350.2), yaw: Math.PI + 0.12, seated: true }, // 7 Jobayer
+    { pos: new THREE.Vector3(-56.2, gY(-56.2, -350.2), -350.2), yaw: photoYawTowardSiam(-56.2, -350.2), seated: true }, // 6 Swapnil
+    { pos: new THREE.Vector3(-62.6, gY(-62.6, -350.2), -350.2), yaw: photoYawTowardSiam(-62.6, -350.2), seated: true }, // 7 Jobayer
     // Lower Step: Mahi beside Shakil
-    { pos: new THREE.Vector3(-60.1, gY(-60.1, -346.2), -346.2), yaw: Math.PI + 0.16, seated: true }, // 8 Mahi
+    { pos: new THREE.Vector3(-60.1, gY(-60.1, -346.2), -346.2), yaw: photoYawTowardSiam(-60.1, -346.2), seated: true }, // 8 Mahi
     // Upper Step middle: Mizan between Rajeet & Sooha
-    { pos: new THREE.Vector3(-59.9, gY(-59.9, -350.2), -350.2), yaw: Math.PI + 0.16, seated: true }, // 9 Mizan
+    { pos: new THREE.Vector3(-59.9, gY(-59.9, -350.2), -350.2), yaw: photoYawTowardSiam(-59.9, -350.2), seated: true }, // 9 Mizan
   ];
 
   // Classic Two-Sided Face-to-Face Dining Table seating!
