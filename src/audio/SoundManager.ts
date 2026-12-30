@@ -185,7 +185,10 @@ export class SoundManager implements SoundAPI {
     }
   }
 
-  playTramChime(): void {
+  playTramChime(volumeScale = 1): void {
+    const scale = Math.max(0, Math.min(1, volumeScale));
+    if (scale <= 0.02) return;
+
     const ctx = this.getPlayableContext();
     if (!ctx) return;
 
@@ -193,13 +196,13 @@ export class SoundManager implements SoundAPI {
       const now = ctx.currentTime;
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2400, now);
+      filter.frequency.setValueAtTime(1400 + 1000 * scale, now);
       filter.connect(this.getDestination(ctx));
 
       // Warm two-tone CVAG streetcar chime: G5 (784Hz) -> E5 (659Hz)
       const notes: Array<{ freq: number; offset: number; duration: number; gain: number }> = [
-        { freq: 784, offset: 0, duration: 0.56, gain: 0.28 },
-        { freq: 659, offset: 0.24, duration: 0.88, gain: 0.3 },
+        { freq: 784, offset: 0, duration: 0.56, gain: 0.28 * scale },
+        { freq: 659, offset: 0.24, duration: 0.88, gain: 0.3 * scale },
       ];
 
       for (const note of notes) {
@@ -361,6 +364,59 @@ export class SoundManager implements SoundAPI {
 
         cursor += 0.056 + Math.random() * 0.018;
       }
+    } catch {
+      // Ignore audio scheduling errors.
+    }
+  }
+
+  playCameraShutter(): void {
+    const ctx = this.getPlayableContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const dest = this.getDestination(ctx);
+
+      // Crisp mechanical double-click + short highpass shutter snap
+      this.triggerNoiseBurst(ctx, now, 0.018, 3200, 2.2, 0.22, 'highpass', 0.001);
+      this.scheduleTone(ctx, dest, now, 0.025, 1950, 'square', 0.05, 0.001);
+      this.triggerNoiseBurst(ctx, now + 0.055, 0.024, 2400, 1.8, 0.18, 'bandpass', 0.002);
+      this.scheduleTone(ctx, dest, now + 0.055, 0.03, 1380, 'triangle', 0.07, 0.002);
+    } catch {
+      // Ignore audio scheduling errors.
+    }
+  }
+
+  playKick(): void {
+    const ctx = this.getPlayableContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const dest = this.getDestination(ctx);
+
+      // Punchy low-end sine thump (150Hz -> 48Hz)
+      const thump = ctx.createOscillator();
+      const thumpGain = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(150, now);
+      thump.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+
+      thumpGain.gain.setValueAtTime(MIN_GAIN, now);
+      thumpGain.gain.linearRampToValueAtTime(0.32, now + 0.004);
+      thumpGain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 0.13);
+
+      thump.connect(thumpGain);
+      thumpGain.connect(dest);
+      thump.start(now);
+      thump.stop(now + 0.14);
+      thump.onended = () => {
+        thump.disconnect();
+        thumpGain.disconnect();
+      };
+
+      // Crisp leather pop
+      this.triggerNoiseBurst(ctx, now, 0.035, 1100, 1.4, 0.18, 'bandpass', 0.002);
     } catch {
       // Ignore audio scheduling errors.
     }

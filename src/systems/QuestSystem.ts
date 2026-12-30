@@ -83,6 +83,18 @@ export class QuestSystem {
     this.boostRemaining = Math.min(BOOST_DURATION, Math.max(this.boostRemaining + 3.0, 5.0));
   }
 
+  public addBonusTime(seconds: number, boostSeconds = 0): void {
+    if (this.state === 'RUSH' && seconds > 0) {
+      this.timeRemaining += seconds;
+    }
+    if (boostSeconds > 0) {
+      this.boostRemaining = Math.min(
+        BOOST_DURATION,
+        Math.max(this.boostRemaining + boostSeconds, boostSeconds)
+      );
+    }
+  }
+
   public getBoostMultiplier(): number {
     return this.boostRemaining > 0 ? 1.35 : 1.0;
   }

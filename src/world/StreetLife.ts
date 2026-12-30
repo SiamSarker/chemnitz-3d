@@ -41,6 +41,8 @@ interface NpcEntity {
   baseYaw: number;
   name: string;
   line: string;
+  extraLines: string[];
+  talkIndex: number;
   pos: THREE.Vector3;
   cooldown: number;
   phase: number;
@@ -340,8 +342,8 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     windshield.position.set(0, 2.04, endZ + endDir * 0.01);
     car.add(windshield);
 
-    // Destination LED sign
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.48), frontSignMat);
+    // Destination LED sign (exact 512:150 aspect ratio)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.5), frontSignMat);
     sign.position.set(0, 2.74, endZ + endDir * 0.04);
     if (isFront) {
       sign.rotation.y = Math.PI;
@@ -790,11 +792,13 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   // =========================================================================
   const npcs: NpcEntity[] = [];
   let globalNpcSpeakCooldown = 0;
+  let pendingNpcSpeak: { name: string; text: string } | null = null;
 
   const skinColors = [0xf1c27d, 0xe0ac69, 0xd8a373, 0xf3cfb6, 0xc68642];
   const buildNpc = (
     name: string,
     line: string,
+    extraLines: string[],
     pos: THREE.Vector3,
     yaw: number,
     shirtColor: number,
@@ -910,6 +914,8 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       baseYaw: yaw,
       name,
       line,
+      extraLines,
+      talkIndex: 0,
       pos: pos.clone(),
       cooldown: 0,
       phase: npcs.length * 1.37,
@@ -920,6 +926,11 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   buildNpc(
     'Kappel Neighbor',
     'Mahlzeit! Schnell, die Vorlesung fängt gleich an!',
+    [
+      'Mahlzeit! Pass auf die C11-Bahn auf!',
+      'Vergiss deinen Kaffee beim Kiosk nicht, Siam!',
+      'Schönes Wetter heute in Chemnitz, oder?',
+    ],
     new THREE.Vector3(-10.2, 0.16, -24),
     Math.PI / 2,
     0xb45309,
@@ -930,6 +941,11 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   buildNpc(
     'Kiosk Vendor',
     'Bester Döner & heißer Kaffee in Chemnitz!',
+    [
+      'Ein Espresso macht dich 35% schneller!',
+      'Mit Alles und ein bisschen Scharf?',
+      'Guten Hunger und viel Erfolg an der TU!',
+    ],
     new THREE.Vector3(11.2, 0.16, -104),
     -Math.PI / 2,
     0xdc2626,
@@ -941,6 +957,11 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   buildNpc(
     'Tourist',
     'Der Nischel ist echt beeindruckend!',
+    [
+      '7.1 Meter hoch und über 40 Tonnen Bronze!',
+      'Drück [E] für ein Selfie vorm Denkmal!',
+      'Roter Turm direkt gegenüber ist von 1140.',
+    ],
     new THREE.Vector3(-14.5, 0.16, -203),
     Math.PI * 0.45,
     0x0d9488,
@@ -952,6 +973,11 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   buildNpc(
     'Student',
     'Die C11 fährt gleich zur TU!',
+    [
+      'Steig mit [E] ein — geht viel schneller!',
+      'Warst du heute schon in der Mensa?',
+      'Die Mathe-Vorlesung wartet nicht!',
+    ],
     new THREE.Vector3(-10.2, 0.16, -173),
     Math.PI / 2,
     0x2563eb,
@@ -963,6 +989,11 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   buildNpc(
     'Campus Friend',
     'Beeil dich zum Hörsaalgebäude!',
+    [
+      'Drück [E] am Ball für einen Fernschuss!',
+      'Wir halten dir einen Platz in Reihe 3 frei!',
+      'Endspurt — das goldene Portal leuchtet schon!',
+    ],
     new THREE.Vector3(-12.5, 0.16, -304),
     Math.PI * 0.25,
     0x059669,
@@ -1015,7 +1046,14 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
   // =========================================================================
   // UPDATE LOOP
   // =========================================================================
-  const updateTram = (dt: number, elapsed: number) => {
+  const playProximityTramChime = (playerPos: THREE.Vector3) => {
+    const dist = Math.hypot(playerPos.x, playerPos.z - tramZ);
+    if (dist < 42) {
+      sound.playTramChime(Math.max(0.14, 1 - dist / 42));
+    }
+  };
+
+  const updateTram = (dt: number, elapsed: number, playerPos: THREE.Vector3) => {
     const approachAccel = 16;
     const decelRate = 12;
 
@@ -1026,7 +1064,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
         tramSpeed = 0;
         tramPhase = 'stop_center';
         tramStopTimer = tramStopDuration;
-        sound.playTramChime();
+        playProximityTramChime(playerPos);
       } else {
         const targetSpd = dist < 16 ? Math.max(2.2, (dist / 16) * tramMaxSpeed) : tramMaxSpeed;
         const rate = tramSpeed < targetSpd ? approachAccel : decelRate;
@@ -1046,7 +1084,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
         tramSpeed = 0;
         tramPhase = 'stop_campus';
         tramStopTimer = tramStopDuration;
-        sound.playTramChime();
+        playProximityTramChime(playerPos);
       } else {
         const targetSpd = dist < 16 ? Math.max(2.2, (dist / 16) * tramMaxSpeed) : tramMaxSpeed;
         const rate = tramSpeed < targetSpd ? approachAccel : decelRate;
@@ -1219,6 +1257,10 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     onNpcSpeak: (name: string, text: string) => void
   ) => {
     if (globalNpcSpeakCooldown > 0) globalNpcSpeakCooldown -= dt;
+    if (pendingNpcSpeak) {
+      onNpcSpeak(pendingNpcSpeak.name, pendingNpcSpeak.text);
+      pendingNpcSpeak = null;
+    }
 
     for (const npc of npcs) {
       if (npc.cooldown > 0) npc.cooldown -= dt;
@@ -1335,7 +1377,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     nightGlows,
     update(dt, elapsed, playerPos, playerVel, onNpcSpeak) {
       const safeDt = Math.min(Math.max(dt, 0), 0.1);
-      updateTram(safeDt, elapsed);
+      updateTram(safeDt, elapsed, playerPos);
       updateCrosswalk(safeDt);
       updateCars(safeDt, playerPos);
       updatePigeons(safeDt, playerPos);
@@ -1347,7 +1389,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       if (ridingTram) {
         return {
           id: 'tram-exit',
-          label: '[E] Exit CVAG Tram',
+          label: 'Exit CVAG Tram',
           position: new THREE.Vector3(playerPos.x, playerPos.y, tramZ),
           radius: 99,
           active: true,
@@ -1362,7 +1404,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       if (distZ <= 12.0 && distX <= 12.5) {
         return {
           id: 'tram-board',
-          label: '[E] Board CVAG Tram (C11)',
+          label: 'Board CVAG Tram (C11)',
           position: new THREE.Vector3(-2.0, 1.2, tramZ),
           radius: 12,
           active: true,
@@ -1378,7 +1420,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       if (dx * dx + dz * dz <= 4.5 * 4.5) {
         return {
           id: 'crosswalk-button',
-          label: '[E] Press Crosswalk Button',
+          label: 'Press Crosswalk Button',
           position: buttonPostPos.clone(),
           radius: 4.5,
           active: true,
@@ -1393,6 +1435,57 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
         };
       }
       return null;
+    },
+    getNpcInteractable(playerPos): Interactable | null {
+      let best: NpcEntity | null = null;
+      let bestDistSq = 4.4 * 4.4;
+      for (const npc of npcs) {
+        const dx = playerPos.x - npc.pos.x;
+        const dz = playerPos.z - npc.pos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= bestDistSq) {
+          bestDistSq = dSq;
+          best = npc;
+        }
+      }
+      if (!best) return null;
+      const npc = best;
+      return {
+        id: `npc-${npc.name}`,
+        label: `Talk to ${npc.name}`,
+        position: npc.pos.clone(),
+        radius: 4.4,
+        active: true,
+        onInteract: () => {
+          const allLines = [npc.line, ...npc.extraLines];
+          const text = allLines[npc.talkIndex % allLines.length];
+          npc.talkIndex += 1;
+          npc.cooldown = 6.0;
+          npc.waveAmount = 1.15;
+          pendingNpcSpeak = { name: npc.name, text };
+        },
+      };
+    },
+    getBallInteractable(playerPos, playerYaw): Interactable | null {
+      const dx = ballMesh.position.x - playerPos.x;
+      const dz = ballMesh.position.z - playerPos.z;
+      if (dx * dx + dz * dz > 3.2 * 3.2) return null;
+      return {
+        id: 'soccer-ball',
+        label: 'Power-Kick Soccer Ball',
+        position: ballMesh.position.clone(),
+        radius: 3.2,
+        active: true,
+        onInteract: () => {
+          const fx = -Math.sin(playerYaw);
+          const fz = -Math.cos(playerYaw);
+          ballVel.x = fx * 15.0;
+          ballVel.z = fz * 15.0;
+          ballVel.y = 6.2;
+          kickCooldown = 0.25;
+          sound.playKick();
+        },
+      };
     },
     getTramPassengerPos(out: THREE.Vector3): THREE.Vector3 {
       return out.set(-0.32, 0.52, tramZ - 5.2);
@@ -1441,8 +1534,10 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       for (const npc of npcs) {
         npc.cooldown = 0;
         npc.waveAmount = 0;
+        npc.talkIndex = 0;
       }
       globalNpcSpeakCooldown = 0;
+      pendingNpcSpeak = null;
     },
   };
 }

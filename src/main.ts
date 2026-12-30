@@ -82,6 +82,39 @@ let lastTramDone = false;
 let lastCampusDone = false;
 let wasRidingTramAtCampus = false;
 let timeoutAnnounced = false;
+let aldiBrezelClaimed = false;
+let nischelSelfieClaimed = false;
+let mailIndex = 0;
+let aldiTipIndex = 0;
+let mensaMenuIndex = 0;
+const benchStandPos = new THREE.Vector3();
+
+const HOME_MAIL_NOTES = [
+  { title: 'WG Mailbox • Str. 4', msg: 'Reminder: TU Chemnitz lecture starts soon — grab a coffee!' },
+  { title: 'CVAG Newsletter', msg: 'Line C11 runs every 5 min from Haltestelle Zentrum to Campus.' },
+  { title: 'Postcard from Kappel', msg: 'Mahlzeit Siam! Don’t forget to visit Der Nischel & Roter Turm!' },
+];
+const ALDI_ANGBEOTE = [
+  'Fresh Laugenbrezel (€0.49) & Apfelschorle — classic student fuel!',
+  'Knoppers & Nussknacker stocked at the checkout.',
+  'Weekly special: Winter gloves for chilly Chemnitz mornings!',
+];
+const MENSA_MENUS = [
+  'Today: Sächsische Kartoffelsuppe (€2.40) • Vegan Curry Bowl (€3.20)',
+  'Dessert: Quarkkäulchen with applesauce (€1.50)!',
+  'Coffee bar open — Espresso €1.10 with TUC student card.',
+];
+const BENCHES = [
+  { id: 'bench-home', name: 'Courtyard Bench', pos: new THREE.Vector3(-12.6, 0.16, 9.2), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(0.08, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-nischel-1', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -195), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(0.08, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-nischel-2', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -215), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(0.08, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-turm', name: 'Roter Turm Bench', pos: new THREE.Vector3(13.2, 0.16, -238), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(-0.08, 0, 0), standOffset: new THREE.Vector3(-1.15, 0, 0) },
+];
+const MAILBOX_POS = new THREE.Vector3(-14.1, 0.16, 1.1);
+const ALDI_DOOR_POS = new THREE.Vector3(12.2, 0.16, -42);
+const NISCHEL_SELFIE_POS = new THREE.Vector3(-15.5, 0.16, -205);
+const ROTER_TURM_PLAQUE_POS = new THREE.Vector3(15.2, 0.16, -228);
+const MENSA_MENU_POS = new THREE.Vector3(-13.0, 0.16, -305);
 
 function handleCompleteKiosk(): void {
   if (lastKioskDone) return;
@@ -133,6 +166,11 @@ function resetWorldForPlay(mode: 'RUSH' | 'FREEROAM'): void {
   lastCampusDone = false;
   wasRidingTramAtCampus = false;
   timeoutAnnounced = false;
+  aldiBrezelClaimed = false;
+  nischelSelfieClaimed = false;
+  mailIndex = 0;
+  aldiTipIndex = 0;
+  mensaMenuIndex = 0;
   jumpQueued = false;
 
   if (mode === 'RUSH') {
@@ -158,6 +196,9 @@ function toggleBikeAction(): void {
   if (player.ridingTram) {
     hud.showToast('On CVAG Tram', 'Press [E] to exit the tram before biking.', 1.8);
     return;
+  }
+  if (player.sitting) {
+    player.setSitting(false, benchStandPos);
   }
   const onBike = player.toggleBike();
   hud.showToast(onBike ? 'City Bike' : 'On Foot', onBike ? 'Press [F] to ring the bell!' : 'Walking mode', 1.7);
@@ -256,6 +297,20 @@ function computeActiveInteractable(): Interactable | null {
   const state = quest.getState();
   if (state !== 'RUSH' && state !== 'FREEROAM') return null;
 
+  // 0. If currently sitting on a bench
+  if (player.sitting) {
+    return {
+      id: 'bench-stand',
+      label: 'Stand Up from Bench',
+      position: player.position,
+      radius: 99,
+      active: true,
+      onInteract: () => {
+        player.setSitting(false, benchStandPos);
+      },
+    };
+  }
+
   // 1. Tram boarding / exiting takes priority
   const tramInt = streetLife.getTramInteractable(player.position, player.ridingTram);
   if (tramInt && tramInt.active) {
@@ -263,7 +318,7 @@ function computeActiveInteractable(): Interactable | null {
       ...tramInt,
       onInteract: () => {
         if (!player.ridingTram) {
-          sound.playTramChime();
+          sound.playTramChime(1.0);
           streetLife.getTramPassengerPos(tempPassengerPos);
           player.setRidingTram(true, tempPassengerPos);
           cameraController.setMode('TRAM');
@@ -273,7 +328,7 @@ function computeActiveInteractable(): Interactable | null {
             hud.showToast('CVAG Tram C11', 'Riding toward TU Chemnitz! Press [E] to exit.', 2.6);
           }
         } else {
-          sound.playTramChime();
+          sound.playTramChime(1.0);
           streetLife.getTramDisembarkPos(tempDisembarkPos);
           player.setRidingTram(false, tempDisembarkPos);
           cameraController.setMode('PLAY');
@@ -299,19 +354,7 @@ function computeActiveInteractable(): Interactable | null {
     }
   }
 
-  // 3. Crosswalk Ampel button
-  const crossInt = streetLife.getCrosswalkInteractable(player.position);
-  if (crossInt && crossInt.active) {
-    return {
-      ...crossInt,
-      onInteract: () => {
-        crossInt.onInteract();
-        hud.showToast('Ampel', 'Pedestrian green requested!', 1.8);
-      },
-    };
-  }
-
-  // 4. Campus Goal if close
+  // 3. Campus Goal if close
   if (!lastCampusDone) {
     const dx = player.position.x - world.campusGoalPos.x;
     const dz = player.position.z - world.campusGoalPos.z;
@@ -327,7 +370,145 @@ function computeActiveInteractable(): Interactable | null {
     }
   }
 
-  return null;
+  // 4. Crosswalk Ampel button
+  const crossInt = streetLife.getCrosswalkInteractable(player.position);
+  if (crossInt && crossInt.active) {
+    return {
+      ...crossInt,
+      onInteract: () => {
+        crossInt.onInteract();
+        hud.showToast('Ampel', 'Pedestrian green requested!', 1.8);
+      },
+    };
+  }
+
+  // 5. Gather nearby optional activities and pick the closest one
+  const candidates: Array<{ item: Interactable; distSq: number }> = [];
+  const consider = (item: Interactable | null) => {
+    if (!item || !item.active) return;
+    const dx = player.position.x - item.position.x;
+    const dz = player.position.z - item.position.z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq <= item.radius * item.radius) {
+      candidates.push({ item, distSq });
+    }
+  };
+
+  // Home mailbox
+  consider({
+    id: 'home-mailbox',
+    label: 'Check Home Mailbox',
+    position: MAILBOX_POS,
+    radius: 3.8,
+    active: true,
+    onInteract: () => {
+      const note = HOME_MAIL_NOTES[mailIndex % HOME_MAIL_NOTES.length];
+      mailIndex += 1;
+      sound.playPickup();
+      particles.emitBurst(MAILBOX_POS.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xfacc15, 10, 4.0);
+      hud.showToast(note.title, note.msg, 3.4);
+    },
+  });
+
+  // ALDI shop door
+  consider({
+    id: 'aldi-door',
+    label: aldiBrezelClaimed ? 'Browse ALDI Angebote' : 'Grab ALDI Brezel (+5s & Pep)',
+    position: ALDI_DOOR_POS,
+    radius: 5.0,
+    active: true,
+    onInteract: () => {
+      sound.playPickup();
+      if (!aldiBrezelClaimed) {
+        aldiBrezelClaimed = true;
+        quest.addBonusTime(5, 4);
+        particles.emitBurst(ALDI_DOOR_POS.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x40c4ff, 16, 5.2);
+        hud.showToast('ALDI Chemnitz Kappel', 'Warm Brezel acquired! +5s & speed pep!', 3.2);
+      } else {
+        const tip = ALDI_ANGBEOTE[aldiTipIndex % ALDI_ANGBEOTE.length];
+        aldiTipIndex += 1;
+        hud.showToast('ALDI Angebote', tip, 3.0);
+      }
+    },
+  });
+
+  // Karl-Marx-Monument Selfie
+  consider({
+    id: 'nischel-selfie',
+    label: nischelSelfieClaimed
+      ? 'Take Selfie at Karl-Marx-Monument'
+      : 'Take Selfie at Karl-Marx-Monument (+5s)',
+    position: NISCHEL_SELFIE_POS,
+    radius: 5.5,
+    active: true,
+    onInteract: () => {
+      sound.playCameraShutter();
+      hud.triggerCameraFlash();
+      particles.emitBurst(NISCHEL_SELFIE_POS.clone().add(new THREE.Vector3(-1.2, 2.0, 0)), 0xfef08a, 14, 5.5);
+      if (!nischelSelfieClaimed) {
+        nischelSelfieClaimed = true;
+        quest.addBonusTime(5, 0);
+        hud.showToast('Klick! Der Nischel', 'Iconic Chemnitz selfie saved! +5s bonus!', 3.4);
+      } else {
+        hud.showToast('Klick! Der Nischel', 'Great shot with the 40-ton bronze legend!', 2.8);
+      }
+    },
+  });
+
+  // Roter Turm Plaque
+  consider({
+    id: 'roter-turm-plaque',
+    label: 'Read Roter Turm Plaque',
+    position: ROTER_TURM_PLAQUE_POS,
+    radius: 4.5,
+    active: true,
+    onInteract: () => {
+      sound.playPickup();
+      hud.showToast('Roter Turm (est. 1140)', 'Chemnitz’s oldest landmark — red porphyry tower & green slate spire.', 3.8);
+    },
+  });
+
+  // Mensa Menu
+  consider({
+    id: 'mensa-menu',
+    label: "Check Today's Mensa Menu",
+    position: MENSA_MENU_POS,
+    radius: 5.5,
+    active: true,
+    onInteract: () => {
+      const menu = MENSA_MENUS[mensaMenuIndex % MENSA_MENUS.length];
+      mensaMenuIndex += 1;
+      sound.playPickup();
+      hud.showToast('Mensa • TU Chemnitz', menu, 3.6);
+    },
+  });
+
+  // Park / courtyard / plaza benches
+  for (const bench of BENCHES) {
+    consider({
+      id: bench.id,
+      label: `Sit on ${bench.name}`,
+      position: bench.pos,
+      radius: 2.8,
+      active: true,
+      onInteract: () => {
+        benchStandPos.copy(bench.pos).add(bench.standOffset);
+        const seatPos = bench.pos.clone().add(bench.seatOffset);
+        player.setSitting(true, seatPos, bench.seatYaw);
+        hud.showToast(bench.name, 'Taking a breather! Press [E] or move to stand up.', 2.4);
+      },
+    });
+  }
+
+  // Campus soccer ball power-kick
+  consider(streetLife.getBallInteractable(player.position, player.yaw));
+
+  // NPC chat
+  consider(streetLife.getNpcInteractable(player.position));
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.distSq - b.distSq);
+  return candidates[0].item;
 }
 
 // Main animation loop
@@ -354,6 +535,13 @@ function animate(now: number): void {
     input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
     input.jump = jumpQueued;
     jumpQueued = false;
+
+    if (
+      player.sitting &&
+      (input.forward !== 0 || input.right !== 0 || input.jump)
+    ) {
+      player.setSitting(false, benchStandPos);
+    }
   } else {
     jumpQueued = false;
   }
@@ -492,3 +680,50 @@ function animate(now: number): void {
 }
 
 requestAnimationFrame(animate);
+
+// Minimal QA helper for inspecting 3D signs and [E] interactions up close
+const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number; cPitch: number; cDist: number }> = {
+  home: { x: -9.5, z: 4, yaw: 0, cYaw: 0.08, cPitch: 0.14, cDist: 9.2 },
+  mailbox: { x: -14.1, z: 1.1, yaw: Math.PI / 2, cYaw: 0.4, cPitch: 0.25, cDist: 7.2 },
+  aldi: { x: 11.2, z: -42, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.18, cDist: 14.5 },
+  pylon: { x: 9.1, z: -26, yaw: 0, cYaw: 0.22, cPitch: 0.15, cDist: 8.8 },
+  kiosk: { x: 8.8, z: -105, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 12.2 },
+  tram: { x: -9.2, z: -168, yaw: 0, cYaw: -0.25, cPitch: 0.16, cDist: 7.8 },
+  nischel: { x: -15.5, z: -205, yaw: Math.PI / 2, cYaw: -1.57, cPitch: 0.16, cDist: 12.5 },
+  turm: { x: 15.2, z: -228, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.18, cDist: 10.5 },
+  arch: { x: 0, z: -262, yaw: 0, cYaw: 0.0, cPitch: 0.16, cDist: 14.5 },
+  mensa: { x: -13.0, z: -305, yaw: Math.PI / 2, cYaw: -1.57, cPitch: 0.18, cDist: 12.8 },
+  bib: { x: 12.5, z: -305, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 14.0 },
+  hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
+};
+
+const qaApi = {
+  startFreeRoam: () => resetWorldForPlay('FREEROAM'),
+  teleport: (x: number, z: number, yaw = 0) => {
+    if (player.ridingTram) player.setRidingTram(false);
+    if (player.sitting) player.setSitting(false);
+    player.position.set(x, world.getGroundHeight(x, z), z);
+    player.yaw = yaw;
+    player.group.rotation.y = yaw;
+    player.velocity.set(0, 0, 0);
+  },
+  setCamera: (yaw: number, pitch: number, dist: number) => {
+    cameraController.setMode('PLAY');
+    cameraController.setAngles(yaw, pitch, dist);
+  },
+  getPrompt: () => (activeInteractable ? `[E] ${activeInteractable.label}` : null),
+  interact: () => {
+    if (activeInteractable && activeInteractable.active) {
+      activeInteractable.onInteract();
+    }
+  },
+};
+(window as unknown as { __chemnitzQA?: unknown }).__chemnitzQA = qaApi;
+
+const initialView = new URLSearchParams(window.location.search).get('view');
+if (initialView && qaViews[initialView]) {
+  const v = qaViews[initialView];
+  qaApi.startFreeRoam();
+  qaApi.teleport(v.x, v.z, v.yaw);
+  qaApi.setCamera(v.cYaw, v.cPitch, v.cDist);
+}

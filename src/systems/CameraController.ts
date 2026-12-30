@@ -83,6 +83,15 @@ export class CameraController {
     }
   }
 
+  public setAngles(yaw: number, pitch: number, distance: number): void {
+    this.yaw = yaw;
+    this.desiredYaw = yaw;
+    this.pitch = THREE.MathUtils.clamp(pitch, MIN_PITCH, MAX_PITCH);
+    this.desiredPitch = this.pitch;
+    this.distance = THREE.MathUtils.clamp(distance, 3.2, MAX_DISTANCE);
+    this.desiredDistance = this.distance;
+  }
+
   /**
    * Returns current camera yaw in radians.
    * Right-handed convention: camera looks along (-sin(yaw), 0, -cos(yaw)),

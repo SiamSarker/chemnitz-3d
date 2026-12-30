@@ -43,25 +43,29 @@ export function createSignTexture(
 
   ctx.strokeStyle = border;
   ctx.lineWidth = Math.max(4, Math.round(Math.min(width, height) * 0.04));
-  const pad = ctx.lineWidth * 0.6;
-  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+  const strokePad = ctx.lineWidth * 0.6;
+  ctx.strokeRect(strokePad, strokePad, width - strokePad * 2, height - strokePad * 2);
+
+  const barH = opts.accentBar ? Math.max(10, Math.round(height * 0.14)) : 0;
+  const pad = Math.ceil(ctx.lineWidth) + 8;
+  const topBound = barH + pad;
+  const bottomBound = height - pad;
+  const usableH = Math.max(20, bottomBound - topBound);
 
   ctx.fillStyle = fg;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   const count = Math.max(1, lines.length);
-  const autoSize = Math.floor((height * 0.68) / count);
-  const fontSize = opts.fontSize ?? Math.max(20, Math.min(autoSize, 58));
+  const autoSize = Math.floor((usableH * 0.78) / count);
+  const fontSize = Math.min(opts.fontSize ?? Math.max(20, Math.min(autoSize, 58)), Math.floor((usableH * 0.92) / count));
   ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
 
-  const topOffset = opts.accentBar ? height * 0.07 : 0;
-  const usableH = height - topOffset * 1.4;
   const lineH = usableH / count;
-  const startY = topOffset + lineH * 0.5 + (height - usableH) * 0.18;
+  const startY = topBound + lineH * 0.5;
 
   for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], width / 2, startY + i * lineH, width - 36);
+    ctx.fillText(lines[i], width / 2, startY + i * lineH, width - pad * 2 - 12);
   }
 
   return finalizeTexture(canvas);

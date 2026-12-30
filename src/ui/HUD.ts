@@ -80,6 +80,7 @@ export class HUD {
   private toastMessage!: HTMLElement;
   private routeFill!: HTMLElement;
   private routeDot!: HTMLElement;
+  private flashEl!: HTMLElement;
 
   // Finish modal fields
   private finishGradeBadge!: HTMLElement;
@@ -100,6 +101,7 @@ export class HUD {
 
   private buildDOM(): void {
     this.root.innerHTML = `
+      <div class="hud-flash" data-el="flash" aria-hidden="true"></div>
       <!-- TITLE SCREEN -->
       <div class="hud-title-overlay" data-el="title-overlay">
         <div class="hud-title-card">
@@ -305,6 +307,7 @@ export class HUD {
     this.toastMessage = q('[data-el="toast-message"]');
     this.routeFill = q('[data-el="route-fill"]');
     this.routeDot = q('[data-el="route-dot"]');
+    this.flashEl = q('[data-el="flash"]');
 
     this.finishGradeBadge = q('[data-el="finish-grade-badge"]');
     this.finishGradeLabel = q('[data-el="finish-grade-label"]');
@@ -325,6 +328,12 @@ export class HUD {
     this.btnGlasses.addEventListener('click', () => this.callbacks.onToggleGlasses());
     this.btnMute.addEventListener('click', () => this.callbacks.onToggleMute());
     this.btnRestart.addEventListener('click', () => this.callbacks.onRestart());
+  }
+
+  public triggerCameraFlash(): void {
+    this.flashEl.classList.remove('active');
+    void this.flashEl.offsetWidth;
+    this.flashEl.classList.add('active');
   }
 
   public showToast(title: string, message: string, duration = 3.6): void {

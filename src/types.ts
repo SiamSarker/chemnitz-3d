@@ -85,11 +85,13 @@ export interface SoundAPI {
   playJump(): void;
   playBikeToggle(mounting: boolean): void;
   playBikeBell(): void;
-  playTramChime(): void;
+  playTramChime(volumeScale?: number): void;
   playPickup(): void;
   playCheckpoint(): void;
   playCrosswalkClick(): void;
   playPigeonFlutter(): void;
+  playCameraShutter(): void;
+  playKick(): void;
   playVictory(): void;
   toggleMute(): boolean;
   isMuted(): boolean;
@@ -115,6 +117,8 @@ export interface StreetLifeAPI {
   scarePigeonsNear(pos: THREE.Vector3, radius: number): void;
   getTramInteractable(playerPos: THREE.Vector3, ridingTram: boolean): Interactable | null;
   getCrosswalkInteractable(playerPos: THREE.Vector3): Interactable | null;
+  getNpcInteractable(playerPos: THREE.Vector3): Interactable | null;
+  getBallInteractable(playerPos: THREE.Vector3, playerYaw: number): Interactable | null;
   getTramPassengerPos(out: THREE.Vector3): THREE.Vector3;
   getTramDisembarkPos(out: THREE.Vector3): THREE.Vector3;
   isTramAtCampusStop(): boolean;

@@ -733,32 +733,31 @@ export function buildHomeZone(): ZoneBuildResult {
   signPostGroup.position.set(-8.1, SIDEWALK_Y, -2.5);
   const postMat = stdMat(0x9ca6b2, 0.45, 0.65);
   const post = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.065, 3.25, 8),
+    new THREE.CylinderGeometry(0.055, 0.065, 2.75, 8),
     postMat
   );
-  post.position.y = 1.625;
+  post.position.y = 1.375;
   post.castShadow = true;
   signPostGroup.add(post);
 
   const streetTex = createSignTexture(['Dr.-Salvador-Allende-Str.'], {
-    width: 512,
-    height: 112,
+    width: 640,
+    height: 140,
     bg: '#f8fafc',
     fg: '#0f294a',
     border: '#1e3a5f',
-    fontSize: 38,
+    fontSize: 44,
   });
-  const bladeFront = makeSignMesh(streetTex, 2.05, 0.45, nightGlows, 0.62);
-  bladeFront.position.set(0, 3.0, 0.045);
+  const bladeHolder = makeBox(2.44, 0.56, 0.15, stdMat(0x1e3a5f, 0.6, 0.3));
+  bladeHolder.position.set(0, 3.05, 0);
+  signPostGroup.add(bladeHolder);
+  const bladeFront = makeSignMesh(streetTex, 2.38, 0.52, nightGlows, 0.62);
+  bladeFront.position.set(0, 3.05, 0.088);
   signPostGroup.add(bladeFront);
-  const bladeBack = makeSignMesh(streetTex, 2.05, 0.45, nightGlows, 0.62);
-  bladeBack.position.set(0, 3.0, -0.045);
+  const bladeBack = makeSignMesh(streetTex, 2.38, 0.52, nightGlows, 0.62);
+  bladeBack.position.set(0, 3.05, -0.088);
   bladeBack.rotation.y = Math.PI;
   signPostGroup.add(bladeBack);
-
-  const bladeHolder = makeBox(2.08, 0.48, 0.06, stdMat(0x1e3a5f, 0.6, 0.3));
-  bladeHolder.position.set(0, 3.0, 0);
-  signPostGroup.add(bladeHolder);
 
   const subTex = createSignTexture(['4'], {
     width: 140,
@@ -768,16 +767,16 @@ export function buildHomeZone(): ZoneBuildResult {
     border: '#e2e8f0',
     fontSize: 70,
   });
-  const subF = makeSignMesh(subTex, 0.56, 0.46, nightGlows, 0.62);
-  subF.position.set(0, 2.48, 0.045);
-  signPostGroup.add(subF);
-  const subB = makeSignMesh(subTex, 0.56, 0.46, nightGlows, 0.62);
-  subB.position.set(0, 2.48, -0.045);
-  subB.rotation.y = Math.PI;
-  signPostGroup.add(subB);
-  const subBack = makeBox(0.6, 0.5, 0.06, stdMat(0x103b66, 0.6, 0.25));
+  const subBack = makeBox(0.64, 0.52, 0.15, stdMat(0x103b66, 0.6, 0.25));
   subBack.position.set(0, 2.48, 0);
   signPostGroup.add(subBack);
+  const subF = makeSignMesh(subTex, 0.58, 0.48, nightGlows, 0.62);
+  subF.position.set(0, 2.48, 0.088);
+  signPostGroup.add(subF);
+  const subB = makeSignMesh(subTex, 0.58, 0.48, nightGlows, 0.62);
+  subB.position.set(0, 2.48, -0.088);
+  subB.rotation.y = Math.PI;
+  signPostGroup.add(subB);
   group.add(signPostGroup);
 
   // 3) Opposite Kappel apartment block (+23, 0.16, 2) + parked low-poly cars
@@ -840,11 +839,11 @@ export function buildHomeZone(): ZoneBuildResult {
   // Crisp ALDI Nord facade sign facing boulevard (-X)
   const aldiTex = createAldiSignTexture();
   const aldiSign = makeSignMesh(aldiTex, 5.4, 2.7, nightGlows, 1.05);
-  aldiSign.position.set(-aldiW / 2 - 1.16, aldiH + 1.05, 0);
+  aldiSign.position.set(-aldiW / 2 - 1.2, aldiH + 1.05, 0);
   aldiSign.rotation.y = -Math.PI / 2;
   aldiGroup.add(aldiSign);
   const aldiSignBack = makeBox(0.18, 2.76, 5.48, stdMat(0x001e78, 0.6, 0.1));
-  aldiSignBack.position.set(-aldiW / 2 - 1.06, aldiH + 1.05, 0);
+  aldiSignBack.position.set(-aldiW / 2 - 1.08, aldiH + 1.05, 0);
   aldiGroup.add(aldiSignBack);
 
   // Warmly lit storefront glass windows + sliding entrance door frame
@@ -938,18 +937,18 @@ export function buildHomeZone(): ZoneBuildResult {
   addCollider(colliders, 10.6, -33.2, 4.0, 1.9, 1.6);
   addCollider(colliders, 10.6, -39.9, 4.0, 1.9, 1.6);
 
-  // Small ALDI street pylon sign
-  const pylon = makeBox(0.28, 3.8, 0.28, stdMat(0x2f3b4c, 0.6, 0.3));
-  pylon.position.set(9.1, SIDEWALK_Y + 1.9, -29.8);
+  // Small ALDI street pylon sign (aligned parallel to street cross-view, pole stops cleanly under box)
+  const pylon = makeBox(0.28, 3.26, 0.28, stdMat(0x2f3b4c, 0.6, 0.3));
+  pylon.position.set(9.1, SIDEWALK_Y + 1.63, -29.8);
   group.add(pylon);
-  const pylonBox = makeBox(0.22, 1.15, 1.95, stdMat(0x001e78, 0.55, 0.1));
+  const pylonBox = makeBox(2.08, 1.16, 0.24, stdMat(0x001e78, 0.55, 0.1));
   pylonBox.position.set(9.1, SIDEWALK_Y + 3.8, -29.8);
   group.add(pylonBox);
-  const pylonFaceA = makeSignMesh(aldiTex, 1.9, 1.08, nightGlows, 1.0);
-  pylonFaceA.position.set(9.1, SIDEWALK_Y + 3.8, -28.82);
+  const pylonFaceA = makeSignMesh(aldiTex, 1.96, 1.06, nightGlows, 1.0);
+  pylonFaceA.position.set(9.1, SIDEWALK_Y + 3.8, -29.8 + 0.14);
   group.add(pylonFaceA);
-  const pylonFaceB = makeSignMesh(aldiTex, 1.9, 1.08, nightGlows, 1.0);
-  pylonFaceB.position.set(9.1, SIDEWALK_Y + 3.8, -30.78);
+  const pylonFaceB = makeSignMesh(aldiTex, 1.96, 1.06, nightGlows, 1.0);
+  pylonFaceB.position.set(9.1, SIDEWALK_Y + 3.8, -29.8 - 0.14);
   pylonFaceB.rotation.y = Math.PI;
   group.add(pylonFaceB);
 
@@ -1142,7 +1141,7 @@ export function buildKioskZone(): KioskZoneResult {
     kiosk.add(bulb);
   }
 
-  // Crisp "CHEMNITZ DÖNER & CAFÉ" sign
+  // Crisp "CHEMNITZ DÖNER & CAFÉ" sign (exact 4:1 aspect ratio)
   const kioskTex = createSignTexture(['CHEMNITZ DÖNER & CAFÉ', 'FRESH HOT COFFEE'], {
     width: 640,
     height: 160,
@@ -1152,12 +1151,12 @@ export function buildKioskZone(): KioskZoneResult {
     accentBar: '#c93b32',
     fontSize: 40,
   });
-  const kioskSign = makeSignMesh(kioskTex, 7.2, 1.45, nightGlows, 0.92);
-  kioskSign.position.set(-3.48, 4.35, 0);
+  const kioskSign = makeSignMesh(kioskTex, 7.2, 1.8, nightGlows, 0.92);
+  kioskSign.position.set(-3.5, 4.55, 0);
   kioskSign.rotation.y = -Math.PI / 2;
   kiosk.add(kioskSign);
-  const signBack = makeBox(0.18, 1.52, 7.3, darkRoofMat);
-  signBack.position.set(-3.36, 4.35, 0);
+  const signBack = makeBox(0.18, 1.88, 7.3, darkRoofMat);
+  signBack.position.set(-3.36, 4.55, 0);
   kiosk.add(signBack);
 
   // Subtle cozy courtyard paved patio under kiosk & bistro tables
@@ -1625,7 +1624,7 @@ function buildRoterTurm(nightGlows: NightGlowRef[]): THREE.Group {
     fontSize: 44,
   });
   const plaque = makeSignMesh(plaqueTex, 2.6, 0.72, nightGlows, 0.72);
-  plaque.position.set(-6.18, 1.12, 0);
+  plaque.position.set(-6.2, 1.12, 0);
   plaque.rotation.y = -Math.PI / 2;
   g.add(plaque);
 
@@ -1710,9 +1709,9 @@ export function buildCityPlazaZone(): CityPlazaZoneResult {
   // Shelter wooden bench
   shelter.add(makeBench(-0.22, 0, 0, Math.PI / 2));
 
-  // Illuminated timetable panel on north end of shelter
+  // Illuminated timetable panel on north end of shelter (matches CVAG C11!)
   const ttTex = createSignTexture(
-    ['HALTESTELLE ZENTRUM', 'LINIE 5 → TU CHEMNITZ', 'ALLE 5 MIN'],
+    ['HALTESTELLE ZENTRUM', 'LINIE C11 → TU CHEMNITZ', 'ALLE 5 MIN'],
     {
       width: 420,
       height: 220,
@@ -1720,27 +1719,27 @@ export function buildCityPlazaZone(): CityPlazaZoneResult {
       fg: '#f8fafc',
       border: '#38bdf8',
       accentBar: '#f5b700',
-      fontSize: 32,
+      fontSize: 30,
     }
   );
-  const ttPanel = makeSignMesh(ttTex, 1.35, 0.85, nightGlows, 0.9);
-  ttPanel.position.set(0.25, 1.65, 2.85);
+  const ttPanel = makeSignMesh(ttTex, 1.52, 0.8, nightGlows, 0.9);
+  ttPanel.position.set(0.25, 1.65, 2.86);
   shelter.add(ttPanel);
-  const ttFrame = makeBox(1.42, 0.94, 0.1, steelDark);
+  const ttFrame = makeBox(1.6, 0.88, 0.1, steelDark);
   ttFrame.position.set(0.25, 1.65, 2.79);
   shelter.add(ttFrame);
 
   group.add(shelter);
   addCollider(colliders, -11.5, -175, 0.6, 5.8, 2.9);
 
-  // Iconic yellow German "H" tram stop sign near curb
+  // Iconic yellow German "H" tram stop sign near curb (pole stops cleanly under housing!)
   const hPost = new THREE.Group();
   hPost.position.set(-8.2, SIDEWALK_Y, -171.2);
   const hpStem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.065, 3.1, 7),
+    new THREE.CylinderGeometry(0.055, 0.065, 2.72, 7),
     steelDark
   );
-  hpStem.position.y = 1.55;
+  hpStem.position.y = 1.36;
   hpStem.castShadow = true;
   hPost.add(hpStem);
 
@@ -1760,10 +1759,10 @@ export function buildCityPlazaZone(): CityPlazaZoneResult {
   hRing.position.y = 3.15;
   hPost.add(hRing);
   const hFaceF = makeSignMesh(hTex, 0.72, 0.72, nightGlows, 0.78);
-  hFaceF.position.set(0, 3.15, 0.048);
+  hFaceF.position.set(0, 3.15, 0.055);
   hPost.add(hFaceF);
   const hFaceB = makeSignMesh(hTex, 0.72, 0.72, nightGlows, 0.78);
-  hFaceB.position.set(0, 3.15, -0.048);
+  hFaceB.position.set(0, 3.15, -0.055);
   hFaceB.rotation.y = Math.PI;
   hPost.add(hFaceB);
   group.add(hPost);
@@ -1925,34 +1924,34 @@ export function buildCampusZone(): CampusZoneResult {
   }
 
   // Cantilevered lintel spanning cleanly overhead (inner clearance x in [-8.4, +8.4])
-  const beam = makeBox(21.6, 1.9, 2.1, charcoal);
-  beam.position.set(0, 7.6, 0);
+  const beam = makeBox(21.6, 2.3, 2.1, charcoal);
+  beam.position.set(0, 7.75, 0);
   arch.add(beam);
   const tealBar = makeBox(21.8, 0.34, 2.24, teal);
-  tealBar.position.set(0, 6.7, 0);
+  tealBar.position.set(0, 6.65, 0);
   arch.add(tealBar);
 
   const archGlow = makeGlowMat(nightGlows, 0xbcf5e6, 0x2dd4bf, 1.8, 0.25, 0.25);
   const archStrip = makeBox(17.2, 0.08, 0.35, archGlow, false, false);
-  archStrip.position.set(0, 6.52, 0);
+  archStrip.position.set(0, 6.46, 0);
   arch.add(archStrip);
 
   const archTex = createSignTexture(
     ['TU CHEMNITZ', 'REICHENHAINER STR. 70'],
     {
-      width: 768,
+      width: 1024,
       height: 160,
       bg: '#005f50',
       fg: '#ffffff',
       border: '#d1fae5',
-      fontSize: 46,
+      fontSize: 48,
     }
   );
-  const archSignF = makeSignMesh(archTex, 13.8, 1.55, nightGlows, 0.92);
-  archSignF.position.set(0, 7.72, 1.08);
+  const archSignF = makeSignMesh(archTex, 12.8, 2.0, nightGlows, 0.92);
+  archSignF.position.set(0, 7.72, 1.12);
   arch.add(archSignF);
-  const archSignB = makeSignMesh(archTex, 13.8, 1.55, nightGlows, 0.92);
-  archSignB.position.set(0, 7.72, -1.08);
+  const archSignB = makeSignMesh(archTex, 12.8, 2.0, nightGlows, 0.92);
+  archSignB.position.set(0, 7.72, -1.12);
   archSignB.rotation.y = Math.PI;
   arch.add(archSignB);
 
@@ -1992,7 +1991,7 @@ export function buildCampusZone(): CampusZoneResult {
   glassUpper.position.set(6.82, 6.0, 0);
   mensa.add(glassUpper);
 
-  // Bold "MENSA" sign
+  // Bold "MENSA" sign (exact 560:128 = 4.375:1 aspect ratio)
   const mensaTex = createSignTexture(['MENSA • TU CHEMNITZ'], {
     width: 560,
     height: 128,
@@ -2001,8 +2000,8 @@ export function buildCampusZone(): CampusZoneResult {
     border: '#ffffff',
     fontSize: 44,
   });
-  const mensaSign = makeSignMesh(mensaTex, 6.4, 1.4, nightGlows, 0.9);
-  mensaSign.position.set(6.88, 7.65, 0);
+  const mensaSign = makeSignMesh(mensaTex, 6.3, 1.44, nightGlows, 0.9);
+  mensaSign.position.set(6.9, 7.55, 0);
   mensaSign.rotation.y = Math.PI / 2;
   mensa.add(mensaSign);
 
@@ -2064,8 +2063,8 @@ export function buildCampusZone(): CampusZoneResult {
     accentBar: '#005f50',
     fontSize: 56,
   });
-  const bibSign = makeSignMesh(bibTex, 6.2, 1.38, nightGlows, 0.9);
-  bibSign.position.set(-6.22, 10.65, 0);
+  const bibSign = makeSignMesh(bibTex, 6.15, 1.44, nightGlows, 0.9);
+  bibSign.position.set(-6.24, 10.65, 0);
   bibSign.rotation.y = -Math.PI / 2;
   bib.add(bibSign);
 
@@ -2149,20 +2148,23 @@ export function buildCampusZone(): CampusZoneResult {
   roofBand.position.set(0, 13.7, -0.5);
   hall.add(roofBand);
 
-  // Bold "HÖRSAALGEBÄUDE • TU CHEMNITZ" crowning sign
+  // Bold "HÖRSAALGEBÄUDE • TU CHEMNITZ" crowning sign mounted cleanly in front of vertical fins
   const hallTex = createSignTexture(
     ['HÖRSAALGEBÄUDE • TU CHEMNITZ', 'ZENTRALES HÖRSAAL- & SEMINARGEBÄUDE'],
     {
-      width: 896,
-      height: 170,
+      width: 1024,
+      height: 160,
       bg: '#005f50',
       fg: '#ffffff',
       border: '#f5b700',
-      fontSize: 44,
+      fontSize: 42,
     }
   );
-  const hallSign = makeSignMesh(hallTex, 17.5, 2.25, nightGlows, 0.96);
-  hallSign.position.set(0, 12.1, 6.62);
+  const hallSignBacking = makeBox(16.3, 2.68, 0.18, charcoal);
+  hallSignBacking.position.set(0, 12.0, 7.31);
+  hall.add(hallSignBacking);
+  const hallSign = makeSignMesh(hallTex, 16.0, 2.5, nightGlows, 0.96);
+  hallSign.position.set(0, 12.0, 7.42);
   hall.add(hallSign);
 
   group.add(hall);

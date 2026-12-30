@@ -92,6 +92,7 @@ export class Player {
   public onBike = false;
   public glassesOn = true;
   public ridingTram = false;
+  public sitting = false;
   public readonly nightGlows: NightGlowRef[] = [];
 
   private readonly sound: SoundAPI;
@@ -563,7 +564,7 @@ export class Player {
   }
 
   public toggleBike(): boolean {
-    if (this.ridingTram) {
+    if (this.ridingTram || this.sitting) {
       return this.onBike;
     }
     this.onBike = !this.onBike;
@@ -607,6 +608,42 @@ export class Player {
     this.syncHeadlampLight();
   }
 
+  public setSitting(sitting: boolean, seatPos?: THREE.Vector3, seatYaw?: number): void {
+    this.sitting = sitting;
+    this.velocity.set(0, 0, 0);
+    this.currentSpeed = 0;
+    this.grounded = true;
+    this.coyoteTimer = 0;
+    if (sitting) {
+      if (this.onBike) {
+        this.bikeGroup.visible = false;
+      }
+      if (seatPos) {
+        this.position.copy(seatPos);
+      }
+      if (seatYaw !== undefined) {
+        this.yaw = seatYaw;
+        this.group.rotation.y = seatYaw;
+      }
+    } else {
+      this.bikeGroup.visible = this.onBike;
+      this.characterGroup.position.set(0, 0, 0);
+      this.torsoPivot.rotation.set(0, 0, 0);
+      this.leftLegPivot.rotation.set(0, 0, 0);
+      this.rightLegPivot.rotation.set(0, 0, 0);
+      this.leftKneePivot.rotation.set(0, 0, 0);
+      this.rightKneePivot.rotation.set(0, 0, 0);
+      this.leftArmPivot.rotation.set(0, 0, 0);
+      this.rightArmPivot.rotation.set(0, 0, 0);
+      this.leftForearmPivot.rotation.set(0, 0, 0);
+      this.rightForearmPivot.rotation.set(0, 0, 0);
+      if (seatPos) {
+        this.position.copy(seatPos);
+      }
+    }
+    this.syncHeadlampLight();
+  }
+
   public setNightMode(isNight: boolean): void {
     this.isNight = isNight;
     this.syncHeadlampLight();
@@ -619,6 +656,7 @@ export class Player {
     this.group.rotation.y = 0;
     this.onBike = false;
     this.ridingTram = false;
+    this.sitting = false;
     this.bikeGroup.visible = false;
     this.grounded = true;
     this.coyoteTimer = 0;
@@ -674,6 +712,23 @@ export class Player {
     if (this.ridingTram) {
       this.animateStandingIdle(safeDt, elapsed);
       this.nameBadge.position.y = 2.34;
+      this.lastJumpHeld = input.jump;
+      return;
+    }
+
+    if (this.sitting) {
+      this.characterGroup.position.y = -0.22;
+      this.torsoPivot.rotation.set(Math.sin(elapsed * 1.4) * 0.025, 0, 0);
+      this.headPivot.rotation.set(0.04, Math.sin(elapsed * 0.7) * 0.14, 0);
+      this.leftLegPivot.rotation.set(1.35, 0, 0);
+      this.rightLegPivot.rotation.set(1.35, 0, 0);
+      this.leftKneePivot.rotation.set(-1.35, 0, 0);
+      this.rightKneePivot.rotation.set(-1.35, 0, 0);
+      this.leftArmPivot.rotation.set(0.28, 0, 0.12);
+      this.rightArmPivot.rotation.set(0.28, 0, -0.12);
+      this.leftForearmPivot.rotation.set(0.65, 0, 0);
+      this.rightForearmPivot.rotation.set(0.65, 0, 0);
+      this.nameBadge.position.y = 2.02;
       this.lastJumpHeld = input.jump;
       return;
     }
