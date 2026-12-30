@@ -1,0 +1,452 @@
+import type { GameState, HUDCallbacks, QuestSnapshot, TimePreset } from '../types';
+
+export interface HUDRuntimeState {
+  timePreset: TimePreset;
+  onBike: boolean;
+  glassesOn: boolean;
+  muted: boolean;
+  prompt: string | null;
+}
+
+const TIME_LABELS: Record<TimePreset, string> = {
+  golden: 'Golden',
+  day: 'Day',
+  night: 'Night',
+};
+
+const TIME_ICONS: Record<TimePreset, string> = {
+  golden: '🌅',
+  day: '☀️',
+  night: '🌙',
+};
+
+function formatTimer(seconds: number): string {
+  const s = Math.max(0, seconds);
+  const mins = Math.floor(s / 60);
+  const rem = s - mins * 60;
+  const whole = Math.floor(rem);
+  const tenths = Math.floor((rem - whole) * 10);
+  return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+}
+
+function formatElapsed(seconds: number): string {
+  const s = Math.max(0, seconds);
+  const mins = Math.floor(s / 60);
+  const whole = Math.floor(s - mins * 60);
+  const tenths = Math.floor((s - Math.floor(s)) * 10);
+  return `${mins}:${String(whole).padStart(2, '0')}.${tenths}`;
+}
+
+function gradeTierClass(grade: string): string {
+  if (grade === '1.0') return 'grade-gold';
+  if (grade === '1.3' || grade === '1.7' || grade === '2.0') return 'grade-teal';
+  if (grade === '2.7') return 'grade-amber';
+  return 'grade-red';
+}
+
+export class HUD {
+  private readonly root: HTMLElement;
+  private readonly callbacks: HUDCallbacks;
+
+  private titleOverlay!: HTMLElement;
+  private gameHud!: HTMLElement;
+  private finishOverlay!: HTMLElement;
+
+  // Objective rows
+  private checkKiosk!: HTMLElement;
+  private checkTram!: HTMLElement;
+  private checkCampus!: HTMLElement;
+
+  // Center timer / boost / coffee / compass
+  private timerPill!: HTMLElement;
+  private timerText!: HTMLElement;
+  private coffeeText!: HTMLElement;
+  private boostWrap!: HTMLElement;
+  private boostFill!: HTMLElement;
+  private compassArrow!: SVGElement;
+  private compassText!: HTMLElement;
+
+  // Top-right toggles
+  private btnTime!: HTMLButtonElement;
+  private btnBike!: HTMLButtonElement;
+  private btnGlasses!: HTMLButtonElement;
+  private btnMute!: HTMLButtonElement;
+  private btnRestart!: HTMLButtonElement;
+
+  // Bottom bar
+  private promptEl!: HTMLElement;
+  private toastEl!: HTMLElement;
+  private toastTitle!: HTMLElement;
+  private toastMessage!: HTMLElement;
+  private routeFill!: HTMLElement;
+  private routeDot!: HTMLElement;
+
+  // Finish modal fields
+  private finishGradeBadge!: HTMLElement;
+  private finishGradeLabel!: HTMLElement;
+  private finishTime!: HTMLElement;
+  private finishCheckpoints!: HTMLElement;
+  private finishCoffees!: HTMLElement;
+
+  private toastTimeout: number | null = null;
+  private lastGameState: GameState | null = null;
+
+  constructor(root: HTMLElement, callbacks: HUDCallbacks) {
+    this.root = root;
+    this.callbacks = callbacks;
+    this.buildDOM();
+    this.bindEvents();
+  }
+
+  private buildDOM(): void {
+    this.root.innerHTML = `
+      <!-- TITLE SCREEN -->
+      <div class="hud-title-overlay" data-el="title-overlay">
+        <div class="hud-title-card">
+          <div class="hud-badge-line">CHEMNITZ • SAXONY • LIVE 3D</div>
+          <h1 class="hud-title">CHEMNITZ RUSH</h1>
+          <p class="hud-subtitle">
+            Siam Sarker's Way to TU Chemnitz &bull; Dr.-Salvador-Allende-Str. 4 &rarr; Reichenhainer Str. 70
+          </p>
+          <div class="hud-key-pills">
+            <span class="key-pill"><kbd>WASD</kbd> Move</span>
+            <span class="key-pill"><kbd>Shift</kbd> Sprint</span>
+            <span class="key-pill"><kbd>B</kbd> Bike</span>
+            <span class="key-pill"><kbd>E</kbd> Interact</span>
+            <span class="key-pill"><kbd>G</kbd> Glasses</span>
+            <span class="key-pill"><kbd>T</kbd> Sky</span>
+          </div>
+          <div class="hud-title-actions">
+            <button type="button" class="btn-primary" data-action="start-rush">
+              Start Rush (2:00)
+            </button>
+            <button type="button" class="btn-secondary" data-action="start-freeroam">
+              Chill Free-Roam
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE IN-GAME HUD -->
+      <div class="hud-ingame hidden" data-el="game-hud">
+        <!-- Top-Left: Objective Checklist -->
+        <aside class="hud-panel hud-objectives">
+          <div class="hud-panel-title">ROUTE OBJECTIVES</div>
+          <ul class="obj-list">
+            <li class="obj-item" data-el="check-kiosk">
+              <span class="obj-check" aria-hidden="true"></span>
+              <span class="obj-label">Grab Coffee &amp; Döner</span>
+              <span class="obj-bonus">+15s</span>
+            </li>
+            <li class="obj-item" data-el="check-tram">
+              <span class="obj-check" aria-hidden="true"></span>
+              <span class="obj-label">Pass Haltestelle / Tram</span>
+            </li>
+            <li class="obj-item" data-el="check-campus">
+              <span class="obj-check" aria-hidden="true"></span>
+              <span class="obj-label">Reach Hörsaalgebäude</span>
+            </li>
+          </ul>
+        </aside>
+
+        <!-- Top-Center: Timer, Boost, Coffee, Floating Compass -->
+        <div class="hud-center-stack">
+          <div class="hud-center-row">
+            <div class="hud-panel hud-timer-pill" data-el="timer-pill">
+              <span class="timer-value" data-el="timer-text">02:00.0</span>
+            </div>
+            <div class="hud-panel hud-coffee-pill">
+              <span class="coffee-icon" aria-hidden="true">☕</span>
+              <span class="coffee-value" data-el="coffee-text">0/8</span>
+            </div>
+          </div>
+
+          <div class="hud-boost-wrap hidden" data-el="boost-wrap">
+            <span class="boost-label">CAFFEINE BOOST</span>
+            <div class="boost-track">
+              <div class="boost-fill" data-el="boost-fill"></div>
+            </div>
+          </div>
+
+          <div class="hud-compass-pill" data-el="compass-pill">
+            <svg class="compass-arrow" data-el="compass-arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M12 2L19 20L12 16L5 20L12 2Z" fill="currentColor" />
+            </svg>
+            <span class="compass-text" data-el="compass-text">Kiosk &bull; 82 m</span>
+          </div>
+        </div>
+
+        <!-- Top-Right: Toggles -->
+        <div class="hud-controls">
+          <button type="button" class="ctrl-btn" data-action="cycle-time" title="Cycle Time of Day (T)">
+            <span class="ctrl-key">T</span>
+            <span class="ctrl-label" data-el="lbl-time">🌅 Golden</span>
+          </button>
+          <button type="button" class="ctrl-btn" data-action="toggle-bike" title="Toggle Bike (B)">
+            <span class="ctrl-key">B</span>
+            <span class="ctrl-label" data-el="lbl-bike">Walk</span>
+          </button>
+          <button type="button" class="ctrl-btn active" data-action="toggle-glasses" title="Toggle Glasses (G)">
+            <span class="ctrl-key">G</span>
+            <span class="ctrl-label" data-el="lbl-glasses">Glasses ON</span>
+          </button>
+          <button type="button" class="ctrl-btn icon-only" data-action="toggle-mute" aria-label="Toggle audio" title="Mute / Unmute (M)">
+            <span data-el="lbl-mute"></span>
+          </button>
+          <button type="button" class="ctrl-btn icon-only" data-action="restart" aria-label="Restart rush" title="Restart (R)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Bottom-Center: Toast, Prompt, Progress Bar, Keybind Hint -->
+        <div class="hud-bottom-stack">
+          <div class="hud-toast hidden" data-el="toast">
+            <div class="toast-title" data-el="toast-title"></div>
+            <div class="toast-message" data-el="toast-message"></div>
+          </div>
+
+          <div class="hud-prompt hidden" data-el="prompt"></div>
+
+          <div class="hud-panel hud-route-bar">
+            <div class="route-stops">
+              <span style="left: 0%">Home</span>
+              <span style="left: 14%">ALDI</span>
+              <span style="left: 30%">Kiosk</span>
+              <span style="left: 55%">Nischel / Tram</span>
+              <span style="left: 100%">TU Chemnitz</span>
+            </div>
+            <div class="route-track">
+              <div class="route-fill" data-el="route-fill"></div>
+              <div class="route-marker" style="left: 0%"></div>
+              <div class="route-marker" style="left: 14%"></div>
+              <div class="route-marker" style="left: 30%"></div>
+              <div class="route-marker" style="left: 55%"></div>
+              <div class="route-marker goal" style="left: 100%"></div>
+              <div class="route-dot" data-el="route-dot"></div>
+            </div>
+          </div>
+
+          <div class="hud-keybar">
+            WASD Move &middot; Shift Sprint &middot; Space Jump &middot; B Bike &middot; F Bell &middot; E Interact &middot; G Glasses &middot; T Sky &middot; M Audio &middot; R Restart
+          </div>
+        </div>
+      </div>
+
+      <!-- FINISH MODAL -->
+      <div class="hud-finish-overlay hidden" data-el="finish-overlay">
+        <div class="hud-finish-card">
+          <div class="hud-badge-line">TU CHEMNITZ &bull; EXAM RESULTS</div>
+          <div class="finish-grade-wrap">
+            <div class="finish-grade-badge" data-el="finish-grade-badge">1.0</div>
+            <div class="finish-grade-meta">
+              <div class="finish-heading">Note / Grade</div>
+              <p class="finish-sub" data-el="finish-grade-label">Sehr gut!</p>
+            </div>
+          </div>
+
+          <div class="finish-stats">
+            <div class="stat-box">
+              <span class="stat-label">Elapsed Time</span>
+              <span class="stat-value" data-el="finish-time">1:12.4</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Checkpoints</span>
+              <span class="stat-value" data-el="finish-checkpoints">3/3</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Coffee Cups</span>
+              <span class="stat-value" data-el="finish-coffees">0/8</span>
+            </div>
+          </div>
+
+          <div class="hud-title-actions">
+            <button type="button" class="btn-primary" data-action="start-rush">
+              Play Rush Again
+            </button>
+            <button type="button" class="btn-secondary" data-action="start-freeroam">
+              Keep Exploring (Free-Roam)
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const q = <T extends HTMLElement = HTMLElement>(sel: string) =>
+      this.root.querySelector(sel) as T;
+
+    this.titleOverlay = q('[data-el="title-overlay"]');
+    this.gameHud = q('[data-el="game-hud"]');
+    this.finishOverlay = q('[data-el="finish-overlay"]');
+
+    this.checkKiosk = q('[data-el="check-kiosk"]');
+    this.checkTram = q('[data-el="check-tram"]');
+    this.checkCampus = q('[data-el="check-campus"]');
+
+    this.timerPill = q('[data-el="timer-pill"]');
+    this.timerText = q('[data-el="timer-text"]');
+    this.coffeeText = q('[data-el="coffee-text"]');
+    this.boostWrap = q('[data-el="boost-wrap"]');
+    this.boostFill = q('[data-el="boost-fill"]');
+    this.compassArrow = this.root.querySelector('[data-el="compass-arrow"]') as SVGElement;
+    this.compassText = q('[data-el="compass-text"]');
+
+    this.btnTime = q<HTMLButtonElement>('[data-action="cycle-time"]');
+    this.btnBike = q<HTMLButtonElement>('[data-action="toggle-bike"]');
+    this.btnGlasses = q<HTMLButtonElement>('[data-action="toggle-glasses"]');
+    this.btnMute = q<HTMLButtonElement>('[data-action="toggle-mute"]');
+    this.btnRestart = q<HTMLButtonElement>('[data-action="restart"]');
+
+    this.promptEl = q('[data-el="prompt"]');
+    this.toastEl = q('[data-el="toast"]');
+    this.toastTitle = q('[data-el="toast-title"]');
+    this.toastMessage = q('[data-el="toast-message"]');
+    this.routeFill = q('[data-el="route-fill"]');
+    this.routeDot = q('[data-el="route-dot"]');
+
+    this.finishGradeBadge = q('[data-el="finish-grade-badge"]');
+    this.finishGradeLabel = q('[data-el="finish-grade-label"]');
+    this.finishTime = q('[data-el="finish-time"]');
+    this.finishCheckpoints = q('[data-el="finish-checkpoints"]');
+    this.finishCoffees = q('[data-el="finish-coffees"]');
+  }
+
+  private bindEvents(): void {
+    this.root.querySelectorAll('[data-action="start-rush"]').forEach((btn) => {
+      btn.addEventListener('click', () => this.callbacks.onStartRush());
+    });
+    this.root.querySelectorAll('[data-action="start-freeroam"]').forEach((btn) => {
+      btn.addEventListener('click', () => this.callbacks.onStartFreeRoam());
+    });
+    this.btnTime.addEventListener('click', () => this.callbacks.onCycleTime());
+    this.btnBike.addEventListener('click', () => this.callbacks.onToggleBike());
+    this.btnGlasses.addEventListener('click', () => this.callbacks.onToggleGlasses());
+    this.btnMute.addEventListener('click', () => this.callbacks.onToggleMute());
+    this.btnRestart.addEventListener('click', () => this.callbacks.onRestart());
+  }
+
+  public showToast(title: string, message: string, duration = 3.6): void {
+    this.toastTitle.textContent = title;
+    this.toastMessage.textContent = message;
+    this.toastEl.classList.remove('hidden', 'fade-out');
+    // Force reflow so repeat toasts re-animate cleanly
+    void this.toastEl.offsetWidth;
+    this.toastEl.classList.add('visible');
+
+    if (this.toastTimeout !== null) {
+      window.clearTimeout(this.toastTimeout);
+    }
+    this.toastTimeout = window.setTimeout(() => {
+      this.toastEl.classList.remove('visible');
+      this.toastEl.classList.add('fade-out');
+      window.setTimeout(() => {
+        if (this.toastEl.classList.contains('fade-out')) {
+          this.toastEl.classList.add('hidden');
+        }
+      }, 280);
+    }, duration * 1000);
+  }
+
+  public update(snapshot: QuestSnapshot, state: HUDRuntimeState): void {
+    // Switch overlays only on state change
+    if (this.lastGameState !== snapshot.state) {
+      this.lastGameState = snapshot.state;
+      this.titleOverlay.classList.toggle('hidden', snapshot.state !== 'TITLE');
+      this.gameHud.classList.toggle(
+        'hidden',
+        snapshot.state !== 'RUSH' && snapshot.state !== 'FREEROAM'
+      );
+      this.finishOverlay.classList.toggle('hidden', snapshot.state !== 'FINISHED');
+    }
+
+    if (snapshot.state === 'FINISHED') {
+      const doneCount =
+        (snapshot.checkpoints.kiosk ? 1 : 0) +
+        (snapshot.checkpoints.tram ? 1 : 0) +
+        (snapshot.checkpoints.campus ? 1 : 0);
+
+      this.finishGradeBadge.textContent = snapshot.grade;
+      this.finishGradeBadge.className = `finish-grade-badge ${gradeTierClass(snapshot.grade)}`;
+      this.finishGradeLabel.textContent = snapshot.gradeLabel;
+      this.finishTime.textContent = formatElapsed(snapshot.elapsedRushTime);
+      this.finishCheckpoints.textContent = `${doneCount}/3`;
+      this.finishCoffees.textContent = `${snapshot.coffeeCollected}/${snapshot.coffeeTotal}`;
+      return;
+    }
+
+    if (snapshot.state === 'TITLE') return;
+
+    // Objectives
+    this.checkKiosk.classList.toggle('done', snapshot.checkpoints.kiosk);
+    this.checkTram.classList.toggle('done', snapshot.checkpoints.tram);
+    this.checkCampus.classList.toggle('done', snapshot.checkpoints.campus);
+
+    // Timer
+    if (snapshot.state === 'FREEROAM') {
+      this.timerText.textContent = 'FREE-ROAM';
+      this.timerPill.classList.remove('warn', 'danger');
+      this.timerPill.classList.add('freeroam');
+    } else {
+      this.timerText.textContent = formatTimer(snapshot.timeRemaining);
+      this.timerPill.classList.remove('freeroam');
+      this.timerPill.classList.toggle('warn', snapshot.timeRemaining < 30 && snapshot.timeRemaining >= 15);
+      this.timerPill.classList.toggle('danger', snapshot.timeRemaining < 15);
+    }
+
+    // Coffee counter
+    this.coffeeText.textContent = `${snapshot.coffeeCollected}/${snapshot.coffeeTotal}`;
+
+    // Boost bar
+    const boostActive = snapshot.boostRemaining > 0;
+    this.boostWrap.classList.toggle('hidden', !boostActive);
+    if (boostActive) {
+      const pct = Math.max(0, Math.min(100, (snapshot.boostRemaining / snapshot.boostDuration) * 100));
+      this.boostFill.style.width = `${pct.toFixed(1)}%`;
+    }
+
+    // Floating compass / distance pill
+    this.compassArrow.style.transform = `rotate(${snapshot.compassAngleRad.toFixed(4)}rad)`;
+    if (snapshot.checkpoints.campus && snapshot.distanceToNext < 12) {
+      this.compassText.textContent = `${snapshot.nextTarget.name} • Here!`;
+    } else {
+      this.compassText.textContent = `${snapshot.nextTarget.name} • ${Math.round(snapshot.distanceToNext)} m`;
+    }
+
+    // Top-right toggles
+    const lblTime = this.btnTime.querySelector('[data-el="lbl-time"]')!;
+    lblTime.textContent = `${TIME_ICONS[state.timePreset]} ${TIME_LABELS[state.timePreset]}`;
+
+    const lblBike = this.btnBike.querySelector('[data-el="lbl-bike"]')!;
+    lblBike.textContent = state.onBike ? 'Bike' : 'Walk';
+    this.btnBike.classList.toggle('active', state.onBike);
+
+    const lblGlasses = this.btnGlasses.querySelector('[data-el="lbl-glasses"]')!;
+    lblGlasses.textContent = state.glassesOn ? 'Glasses ON' : 'Glasses OFF';
+    this.btnGlasses.classList.toggle('active', state.glassesOn);
+
+    const lblMute = this.btnMute.querySelector('[data-el="lbl-mute"]')!;
+    const wantedMuteKey = state.muted ? 'muted' : 'unmuted';
+    if (lblMute.getAttribute('data-state') !== wantedMuteKey) {
+      lblMute.setAttribute('data-state', wantedMuteKey);
+      lblMute.innerHTML = state.muted
+        ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    }
+    this.btnMute.classList.toggle('muted', state.muted);
+
+    // Contextual [E] interaction prompt
+    if (state.prompt) {
+      this.promptEl.textContent = state.prompt;
+      this.promptEl.classList.remove('hidden');
+    } else {
+      this.promptEl.classList.add('hidden');
+    }
+
+    // Route progress bar
+    const progressPct = Math.max(0, Math.min(100, snapshot.progressRatio * 100));
+    this.routeFill.style.width = `${progressPct.toFixed(2)}%`;
+    this.routeDot.style.left = `${progressPct.toFixed(2)}%`;
+  }
+}
