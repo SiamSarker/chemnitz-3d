@@ -8,7 +8,6 @@ import type {
   TimePreset,
 } from '../types';
 import { REUNION_CREW_BIOS } from '../world/TheaterplatzFriends';
-import { CAMPUS_SQUAD_BIOS } from '../world/CampusSquad';
 
 export interface HUDRuntimeState {
   timePreset: TimePreset;
@@ -105,9 +104,6 @@ export class HUD {
   private squadBarEl!: HTMLElement;
   private squadBeckonBtn!: HTMLButtonElement;
   private squadBeckonLabel!: HTMLElement;
-  private btnSquadCrew!: HTMLButtonElement;
-  private btnSquadCrewClose!: HTMLButtonElement;
-  private squadPopoverEl!: HTMLElement;
   private reunionBarEl!: HTMLElement;
   private reunionFormationLabel!: HTMLElement;
   private reunionRecallBtn!: HTMLButtonElement;
@@ -140,7 +136,6 @@ export class HUD {
   private inPhotoMode = false;
   private helpOpen = false;
   private crewOpen = false;
-  private squadCrewOpen = false;
 
   constructor(root: HTMLElement, callbacks: HUDCallbacks) {
     this.root = root;
@@ -317,28 +312,6 @@ export class HUD {
                 <kbd class="squad-key">4</kbd>
                 <span class="squad-label" data-el="squad-beckon-label">Call Over</span>
               </button>
-              <button type="button" class="squad-btn squad-btn-crew" data-action="toggle-squad-crew" aria-expanded="false">
-                <span class="squad-label">Squad</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="hud-crew-popover hidden" data-el="squad-popover" role="dialog" aria-label="Campus Squad bios">
-            <div class="crew-popover-header">
-              <span class="crew-popover-title">CAMPUS SQUAD • CHEMNITZ, NUREMBERG &amp; DHAKA</span>
-              <button type="button" class="help-popover-close" data-action="close-squad-crew" aria-label="Close squad bios">&times;</button>
-            </div>
-            <div class="crew-popover-grid">
-              ${CAMPUS_SQUAD_BIOS.map(
-                (entry) => `
-                <div class="crew-bio-card">
-                  <div class="crew-bio-top">
-                    <span class="crew-bio-name">${entry.name}</span>
-                    <span class="crew-bio-loc">${entry.location}</span>
-                  </div>
-                  <p class="crew-bio-fact">${entry.fact}</p>
-                </div>`
-              ).join('')}
             </div>
           </div>
 
@@ -499,9 +472,6 @@ export class HUD {
     this.squadBarEl = q('[data-el="squad-bar"]');
     this.squadBeckonBtn = q<HTMLButtonElement>('[data-squad-action="beckon"]');
     this.squadBeckonLabel = q('[data-el="squad-beckon-label"]');
-    this.btnSquadCrew = q<HTMLButtonElement>('[data-action="toggle-squad-crew"]');
-    this.btnSquadCrewClose = q<HTMLButtonElement>('[data-action="close-squad-crew"]');
-    this.squadPopoverEl = q('[data-el="squad-popover"]');
     this.reunionBarEl = q('[data-el="reunion-bar"]');
     this.reunionFormationLabel = q('[data-el="reunion-formation-label"]');
     this.reunionRecallBtn = q<HTMLButtonElement>('[data-reunion-action="recall"]');
@@ -559,14 +529,6 @@ export class HUD {
     this.btnCrewClose.addEventListener('click', () => {
       this.setCrewOpen(false);
     });
-    this.btnSquadCrew.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.setSquadCrewOpen(!this.squadCrewOpen);
-      this.btnSquadCrew.blur();
-    });
-    this.btnSquadCrewClose.addEventListener('click', () => {
-      this.setSquadCrewOpen(false);
-    });
     this.promptEl.addEventListener('click', () => {
       this.callbacks.onInteract?.();
     });
@@ -578,13 +540,6 @@ export class HUD {
       }
       if (this.crewOpen && !this.crewPopoverEl.contains(target) && !this.btnCrew.contains(target)) {
         this.setCrewOpen(false);
-      }
-      if (
-        this.squadCrewOpen &&
-        !this.squadPopoverEl.contains(target) &&
-        !this.btnSquadCrew.contains(target)
-      ) {
-        this.setSquadCrewOpen(false);
       }
     });
     this.travelButtons.forEach((btn) => {
@@ -653,13 +608,6 @@ export class HUD {
     this.btnCrew.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
-  private setSquadCrewOpen(open: boolean): void {
-    this.squadCrewOpen = open;
-    this.squadPopoverEl.classList.toggle('hidden', !open);
-    this.btnSquadCrew.classList.toggle('active', open);
-    this.btnSquadCrew.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-
   public toggleHelp(): void {
     if (this.inPhotoMode) return;
     if (this.lastGameState !== 'RUSH' && this.lastGameState !== 'FREEROAM') return;
@@ -723,7 +671,6 @@ export class HUD {
       if (snapshot.state !== 'RUSH' && snapshot.state !== 'FREEROAM') {
         this.setHelpOpen(false);
         this.setCrewOpen(false);
-        this.setSquadCrewOpen(false);
       }
       this.titleOverlay.classList.toggle('hidden', snapshot.state !== 'TITLE');
       this.gameHud.classList.toggle(
@@ -818,9 +765,6 @@ export class HUD {
     }
     if ((state.photoMode || !state.inTheaterplatz) && this.crewOpen) {
       this.setCrewOpen(false);
-    }
-    if ((state.photoMode || !state.inSquadCircle) && this.squadCrewOpen) {
-      this.setSquadCrewOpen(false);
     }
     this.inPhotoMode = state.photoMode;
     this.gameHud.classList.toggle('photo-mode', state.photoMode);

@@ -1306,9 +1306,8 @@ body,
   color: #ffffff;
 }
 
-/* Theaterplatz Crew & Campus Squad Bio Popovers + Recall Pills */
+/* Theaterplatz Crew Bio Popover + Recall Pills */
 .reunion-btn-crew.active,
-.squad-btn-crew.active,
 .reunion-btn-recall,
 .squad-btn-recall {
   background: rgba(245, 197, 24, 0.22);

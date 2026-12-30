@@ -12,45 +12,6 @@ import { createNameBadgeTexture } from '../utils/textures';
 
 type FriendState = 'seated' | 'walking_out' | 'mingling' | 'walking_back' | 'street_roam';
 
-export interface SquadBioEntry {
-  name: string;
-  location: string;
-  fact: string;
-}
-
-export const CAMPUS_SQUAD_BIOS: SquadBioEntry[] = [
-  {
-    name: 'Siam',
-    location: 'Chemnitz • TU Chemnitz',
-    fact: 'B.Sc. CSE (UIU Dhaka), ex-Backend Engineer at Bit Mascot (3.5 yrs), now M.Sc. Automotive Software Engineering at TU Chemnitz — 5th floor, no elevator! Cinephile, batch-cooker, and DaF A1 survivor.',
-  },
-  {
-    name: 'Foyez',
-    location: 'Chemnitz • Flatmate & TUC ASE',
-    fact: 'Known as Emam in real life — Siam’s flatmate at Dr.-Salvador-Allende-Str. 4 and classmate in the exact same ASE subjects. Famously logical: delivers calm, step-by-step serious explanations for literally everything.',
-  },
-  {
-    name: 'Jami',
-    location: 'Remote Master’s • Abroad Hustle',
-    fact: 'Applied to Italy together with Siam (visa didn’t come through) and couldn’t make Germany either — now targeting a new country while doing his Master’s remotely. Moving past a recent breakup with the squad firmly in his corner.',
-  },
-  {
-    name: 'Mehedi',
-    location: 'Dhaka • Bit Mascot',
-    fact: 'Software engineer at Bit Mascot (Siam’s old company) working alongside Masud. Has been planning to get married for a while now — still waiting on the big day while keeping everyone laughing.',
-  },
-  {
-    name: 'Sunny',
-    location: 'Nuremberg • Germany',
-    fact: 'High-energy friend from Nuremberg who brings campfire hype, checks in warmly on everyone’s spirits, and proudly knows 4 words of German: Feuer, Döner, Mahlzeit, and Feuerwehr.',
-  },
-  {
-    name: 'Masud',
-    location: 'Dhaka • Bit Mascot',
-    fact: 'Works alongside Mehedi at Bit Mascot and recently got married. Carries heavy days quietly sometimes — and the whole squad always makes sure he knows he’s backed up and never alone.',
-  },
-];
-
 interface StreetRoute {
   x: number;
   minZ: number;
