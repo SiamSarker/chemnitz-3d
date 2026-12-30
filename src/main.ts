@@ -1,11 +1,13 @@
 import './style.css';
 import * as THREE from 'three';
-import type { Interactable, PlayerInput } from './types';
+import type { Interactable, PlayerInput, SquadAction } from './types';
 import { SoundManager } from './audio/SoundManager';
 import { LightingSystem } from './systems/LightingSystem';
 import { ParticleSystem } from './systems/ParticleSystem';
 import { buildChemnitzWorld } from './world/ChemnitzWorld';
 import { createStreetLife } from './world/StreetLife';
+import { buildCampusHangout } from './world/CampusHangout';
+import { createCampusSquad } from './world/CampusSquad';
 import { Player } from './entities/Player';
 import { CameraController } from './systems/CameraController';
 import { QuestSystem } from './systems/QuestSystem';
@@ -50,13 +52,21 @@ scene.add(world.group);
 const streetLife = createStreetLife(sound);
 scene.add(streetLife.group);
 
+const hangout = buildCampusHangout();
+scene.add(hangout.group);
+world.colliders.push(...hangout.colliders);
+
+const squad = createCampusSquad(hangout, sound, particles);
+scene.add(squad.group);
+
 const player = new Player(scene, sound);
 const cameraController = new CameraController(camera, renderer.domElement);
 const quest = new QuestSystem();
 
-// Register all night-glow materials (world, street life, bike headlamp)
+// Register all night-glow materials (world, street life, hangout, bike headlamp)
 lighting.addNightGlows(world.nightGlows);
 lighting.addNightGlows(streetLife.nightGlows);
+lighting.addNightGlows(hangout.nightGlows);
 lighting.addNightGlows(player.nightGlows);
 player.setNightMode(lighting.isNight());
 
@@ -87,6 +97,7 @@ let nischelSelfieClaimed = false;
 let mailIndex = 0;
 let aldiTipIndex = 0;
 let mensaMenuIndex = 0;
+let sittingInCircle = false;
 const benchStandPos = new THREE.Vector3();
 
 const HOME_MAIL_NOTES = [
@@ -158,6 +169,8 @@ function resetWorldForPlay(mode: 'RUSH' | 'FREEROAM'): void {
   player.position.y = world.getGroundHeight(player.position.x, player.position.z);
   world.resetCollectibles();
   streetLife.reset();
+  squad.reset();
+  sittingInCircle = false;
   cameraController.setMode('PLAY');
   cameraController.recenter(0);
 
@@ -199,6 +212,7 @@ function toggleBikeAction(): void {
   }
   if (player.sitting) {
     player.setSitting(false, benchStandPos);
+    sittingInCircle = false;
   }
   const onBike = player.toggleBike();
   hud.showToast(onBike ? 'City Bike' : 'On Foot', onBike ? 'Press [F] to ring the bell!' : 'Walking mode', 1.7);
@@ -216,6 +230,20 @@ function toggleMuteAction(): void {
   hud.showToast('Audio', muted ? 'Muted' : 'Sound ON', 1.4);
 }
 
+function handleSquadAction(action: SquadAction): void {
+  sound.unlock();
+  const state = quest.getState();
+  if (state !== 'RUSH' && state !== 'FREEROAM') return;
+  const distToFire = Math.hypot(
+    player.position.x - hangout.center.x,
+    player.position.z - hangout.center.z
+  );
+  if (!sittingInCircle && distToFire > 9.5) return;
+  squad.triggerAction(action, (speaker, text) => {
+    hud.showToast(speaker, text, 3.6);
+  });
+}
+
 const hud = new HUD(hudEl, {
   onStartRush: () => resetWorldForPlay('RUSH'),
   onStartFreeRoam: () => resetWorldForPlay('FREEROAM'),
@@ -224,6 +252,7 @@ const hud = new HUD(hudEl, {
   onToggleBike: toggleBikeAction,
   onToggleGlasses: toggleGlassesAction,
   onToggleMute: toggleMuteAction,
+  onSquadAction: handleSquadAction,
 });
 
 // Keyboard events
@@ -270,6 +299,14 @@ function onKeyDown(e: KeyboardEvent): void {
     if (activeInteractable && activeInteractable.active) {
       activeInteractable.onInteract();
     }
+  } else if (code === 'Digit1' && (state === 'RUSH' || state === 'FREEROAM')) {
+    handleSquadAction('joke');
+  } else if (code === 'Digit2' && (state === 'RUSH' || state === 'FREEROAM')) {
+    handleSquadAction('feuer');
+  } else if (code === 'Digit3' && (state === 'RUSH' || state === 'FREEROAM')) {
+    handleSquadAction('cheers');
+  } else if (code === 'Digit4' && (state === 'RUSH' || state === 'FREEROAM')) {
+    handleSquadAction('beckon');
   }
 }
 
@@ -297,16 +334,17 @@ function computeActiveInteractable(): Interactable | null {
   const state = quest.getState();
   if (state !== 'RUSH' && state !== 'FREEROAM') return null;
 
-  // 0. If currently sitting on a bench
+  // 0. If currently sitting on a bench or in the campus squad circle
   if (player.sitting) {
     return {
-      id: 'bench-stand',
-      label: 'Stand Up from Bench',
+      id: sittingInCircle ? 'squad-stand' : 'bench-stand',
+      label: sittingInCircle ? 'Stand Up from Squad Circle' : 'Stand Up from Bench',
       position: player.position,
       radius: 99,
       active: true,
       onInteract: () => {
         player.setSitting(false, benchStandPos);
+        sittingInCircle = false;
       },
     };
   }
@@ -500,6 +538,30 @@ function computeActiveInteractable(): Interactable | null {
     });
   }
 
+  // Campus Squad Hangout Circle (Foyez, Jami, Mehedi, Sani, Masud)
+  const squadInt = squad.getInteractable(player.position, sittingInCircle);
+  if (squadInt && squadInt.active) {
+    if (squadInt.id === 'squad-sit') {
+      consider({
+        ...squadInt,
+        onInteract: () => {
+          benchStandPos.copy(hangout.siamSeat.standPos);
+          player.setSitting(true, hangout.siamSeat.pos, hangout.siamSeat.charYaw);
+          sittingInCircle = true;
+          cameraController.setAngles(-1.57, 0.28, 9.6);
+          sound.playCheersClink();
+          hud.showToast(
+            'Campus Squad • Feuer & Chill',
+            'Seated with Foyez, Jami, Mehedi, Sani & Masud! Use [1]-[4]!',
+            4.0
+          );
+        },
+      });
+    } else {
+      consider(squadInt);
+    }
+  }
+
   // Campus soccer ball power-kick
   consider(streetLife.getBallInteractable(player.position, player.yaw));
 
@@ -541,6 +603,7 @@ function animate(now: number): void {
       (input.forward !== 0 || input.right !== 0 || input.jump)
     ) {
       player.setSitting(false, benchStandPos);
+      sittingInCircle = false;
     }
   } else {
     jumpQueued = false;
@@ -584,11 +647,17 @@ function animate(now: number): void {
     );
   }
 
-  // Update world animations & street life
+  // Update world animations, street life, hangout grove & campus squad
   world.update(dt, elapsed);
   streetLife.update(dt, elapsed, player.position, player.velocity, (npcName, text) => {
     if (quest.getState() !== 'TITLE') {
       hud.showToast(npcName, text, 3.2);
+    }
+  });
+  hangout.update(dt, elapsed, lighting.isNight());
+  squad.update(dt, elapsed, player.position, sittingInCircle, (speaker, text) => {
+    if (quest.getState() !== 'TITLE') {
+      hud.showToast(speaker, text, 3.4);
     }
   });
 
@@ -668,12 +737,17 @@ function animate(now: number): void {
     world.campusGoalPos,
     world.collectibles.length
   );
+  const distToHangout = Math.hypot(
+    player.position.x - hangout.center.x,
+    player.position.z - hangout.center.z
+  );
   hud.update(snapshot, {
     timePreset: lighting.getPreset(),
     onBike: player.onBike,
     glassesOn: player.glassesOn,
     muted: sound.isMuted(),
     prompt: activeInteractable ? `[E] ${activeInteractable.label}` : null,
+    inSquadCircle: sittingInCircle || distToHangout <= 7.2,
   });
 
   renderer.render(scene, camera);
@@ -696,6 +770,7 @@ const qaViews: Record<string, { x: number; z: number; yaw: number; cYaw: number;
   mensa: { x: -13.0, z: -305, yaw: Math.PI / 2, cYaw: -1.57, cPitch: 0.18, cDist: 12.8 },
   bib: { x: 12.5, z: -305, yaw: -Math.PI / 2, cYaw: 1.57, cPitch: 0.2, cDist: 14.0 },
   hall: { x: 0, z: -332, yaw: 0, cYaw: 0.0, cPitch: 0.2, cDist: 19.5 },
+  squad: { x: 12.8, z: -332, yaw: -Math.PI / 2, cYaw: -1.57, cPitch: 0.28, cDist: 10.6 },
 };
 
 const qaApi = {

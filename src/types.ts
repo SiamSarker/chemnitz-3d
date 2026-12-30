@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 
 export type GameState = 'TITLE' | 'RUSH' | 'FINISHED' | 'FREEROAM';
 export type TimePreset = 'golden' | 'day' | 'night';
+export type SquadAction = 'joke' | 'feuer' | 'cheers' | 'beckon';
 
 export interface AABB {
   minX: number;
@@ -92,6 +93,9 @@ export interface SoundAPI {
   playPigeonFlutter(): void;
   playCameraShutter(): void;
   playKick(): void;
+  playCampfireFlare(): void;
+  playCheersClink(): void;
+  playLaughChime(): void;
   playVictory(): void;
   toggleMute(): boolean;
   isMuted(): boolean;
@@ -133,4 +137,38 @@ export interface HUDCallbacks {
   onToggleBike(): void;
   onToggleGlasses(): void;
   onToggleMute(): void;
+  onSquadAction(action: SquadAction): void;
+}
+
+export interface SquadSeat {
+  index: number;
+  pos: THREE.Vector3;
+  benchRotY: number;
+  charYaw: number;
+  standPos: THREE.Vector3;
+}
+
+export interface HangoutData {
+  group: THREE.Group;
+  center: THREE.Vector3;
+  seats: SquadSeat[];
+  siamSeat: SquadSeat;
+  colliders: AABB[];
+  nightGlows: NightGlowRef[];
+  stokeFeuer(): void;
+  update(dt: number, elapsed: number, isNight: boolean): void;
+}
+
+export interface SquadAPI {
+  group: THREE.Group;
+  update(
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    playerInCircle: boolean,
+    onSpeak: (name: string, text: string) => void
+  ): void;
+  getInteractable(playerPos: THREE.Vector3, sittingInCircle: boolean): Interactable | null;
+  triggerAction(action: SquadAction, onSpeak: (name: string, text: string) => void): void;
+  reset(): void;
 }

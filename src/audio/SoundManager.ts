@@ -422,6 +422,197 @@ export class SoundManager implements SoundAPI {
     }
   }
 
+  playCampfireFlare(): void {
+    const ctx = this.getPlayableContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const dest = this.getDestination(ctx);
+
+      // Warm crackling low-pass noise whoosh rising then settling
+      const buffer = this.noiseBuffer ?? this.createNoiseBuffer(ctx);
+      this.noiseBuffer = buffer;
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(240, now);
+      filter.frequency.exponentialRampToValueAtTime(1380, now + 0.24);
+      filter.frequency.exponentialRampToValueAtTime(300, now + 0.94);
+      filter.Q.setValueAtTime(1.15, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(MIN_GAIN, now);
+      gain.gain.linearRampToValueAtTime(0.36, now + 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.48);
+      gain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 0.96);
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest);
+
+      const maxOffset = Math.max(0, buffer.duration - 0.98);
+      source.start(now, Math.random() * maxOffset, 0.98);
+      source.onended = () => {
+        source.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      };
+
+      // Subtle warm low ember puff for body
+      const puff = ctx.createOscillator();
+      const puffGain = ctx.createGain();
+      puff.type = 'triangle';
+      puff.frequency.setValueAtTime(92, now);
+      puff.frequency.exponentialRampToValueAtTime(142, now + 0.16);
+      puff.frequency.exponentialRampToValueAtTime(64, now + 0.52);
+
+      puffGain.gain.setValueAtTime(MIN_GAIN, now);
+      puffGain.gain.linearRampToValueAtTime(0.11, now + 0.12);
+      puffGain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 0.54);
+
+      puff.connect(puffGain);
+      puffGain.connect(dest);
+      puff.start(now);
+      puff.stop(now + 0.56);
+      puff.onended = () => {
+        puff.disconnect();
+        puffGain.disconnect();
+      };
+
+      // 3 crisp tiny ember pops
+      const popOffsets = [0.16, 0.37, 0.61];
+      const popFreqs = [2250, 3150, 2650];
+      for (let i = 0; i < popOffsets.length; i++) {
+        const start = now + popOffsets[i] + Math.random() * 0.04;
+        this.triggerNoiseBurst(ctx, start, 0.022, popFreqs[i], 3.4, 0.17, 'bandpass', 0.0015);
+
+        const tick = ctx.createOscillator();
+        const tickGain = ctx.createGain();
+        tick.type = 'sine';
+        tick.frequency.setValueAtTime(1420 + i * 280, start);
+        tick.frequency.exponentialRampToValueAtTime(520, start + 0.028);
+
+        tickGain.gain.setValueAtTime(MIN_GAIN, start);
+        tickGain.gain.linearRampToValueAtTime(0.085, start + 0.002);
+        tickGain.gain.exponentialRampToValueAtTime(MIN_GAIN, start + 0.032);
+
+        tick.connect(tickGain);
+        tickGain.connect(dest);
+        tick.start(start);
+        tick.stop(start + 0.038);
+        tick.onended = () => {
+          tick.disconnect();
+          tickGain.disconnect();
+        };
+      }
+    } catch {
+      // Ignore audio scheduling errors.
+    }
+  }
+
+  playCheersClink(): void {
+    const ctx = this.getPlayableContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const dest = this.getDestination(ctx);
+
+      // Bright crystalline glass/mug clink harmonics (2850Hz + 4220Hz)
+      const strikes = [
+        { offset: 0, scale: 1.0, decay: 0.56 },
+        { offset: 0.068, scale: 0.42, decay: 0.42 },
+      ];
+      for (const strike of strikes) {
+        const start = now + strike.offset;
+        this.triggerNoiseBurst(ctx, start, 0.011, 4600, 1.9, 0.09 * strike.scale, 'highpass', 0.001);
+        this.scheduleTone(ctx, dest, start, strike.decay, 2850, 'sine', 0.19 * strike.scale, 0.002);
+        this.scheduleTone(ctx, dest, start, strike.decay * 0.82, 4220, 'sine', 0.13 * strike.scale, 0.002);
+        this.scheduleTone(ctx, dest, start, strike.decay * 0.45, 5690, 'sine', 0.045 * strike.scale, 0.0015);
+      }
+
+      // Warm short celebratory major triad (C5 - E5 - G5)
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, now + 0.08);
+      filter.connect(dest);
+
+      const triad: Array<{ freq: number; offset: number; gain: number }> = [
+        { freq: 523.25, offset: 0.085, gain: 0.11 }, // C5
+        { freq: 659.25, offset: 0.125, gain: 0.1 },  // E5
+        { freq: 783.99, offset: 0.165, gain: 0.1 },  // G5
+      ];
+      for (const note of triad) {
+        const start = now + note.offset;
+        this.scheduleTone(ctx, filter, start, 0.56, note.freq, 'triangle', note.gain * 0.72, 0.016);
+        this.scheduleTone(ctx, filter, start, 0.62, note.freq, 'sine', note.gain, 0.012);
+      }
+
+      window.setTimeout(() => {
+        try {
+          filter.disconnect();
+        } catch {
+          // Ignore cleanup errors.
+        }
+      }, 900);
+    } catch {
+      // Ignore audio scheduling errors.
+    }
+  }
+
+  playLaughChime(): void {
+    const ctx = this.getPlayableContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const dest = this.getDestination(ctx);
+
+      // Playful comedic upward bouncing marimba/woodblock 4-note chuckle motif
+      const motif: Array<{ freq: number; offset: number; duration: number; gain: number }> = [
+        { freq: 392.0, offset: 0.0, duration: 0.13, gain: 0.17 },   // G4
+        { freq: 493.88, offset: 0.09, duration: 0.13, gain: 0.18 }, // B4
+        { freq: 587.33, offset: 0.18, duration: 0.14, gain: 0.19 }, // D5
+        { freq: 783.99, offset: 0.28, duration: 0.26, gain: 0.21 }, // G5
+      ];
+
+      for (const note of motif) {
+        const start = now + note.offset;
+
+        // Subtle upward chuckle pitch bounce on fundamental
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(note.freq * 0.92, start);
+        osc.frequency.exponentialRampToValueAtTime(note.freq, start + 0.022);
+
+        gain.gain.setValueAtTime(MIN_GAIN, start);
+        gain.gain.linearRampToValueAtTime(note.gain, start + 0.006);
+        gain.gain.exponentialRampToValueAtTime(MIN_GAIN, start + note.duration);
+
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(start);
+        osc.stop(start + note.duration + 0.015);
+        osc.onended = () => {
+          osc.disconnect();
+          gain.disconnect();
+        };
+
+        // Crisp marimba/woodblock 3rd harmonic knock
+        this.scheduleTone(ctx, dest, start, 0.055, note.freq * 3, 'sine', note.gain * 0.28, 0.003);
+        // Tiny percussive mallet tap
+        this.triggerNoiseBurst(ctx, start, 0.012, note.freq * 2.6, 3.2, 0.075, 'bandpass', 0.0015);
+      }
+    } catch {
+      // Ignore audio scheduling errors.
+    }
+  }
+
   playVictory(): void {
     const ctx = this.getPlayableContext();
     if (!ctx) return;

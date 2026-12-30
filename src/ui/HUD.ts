@@ -1,4 +1,4 @@
-import type { GameState, HUDCallbacks, QuestSnapshot, TimePreset } from '../types';
+import type { GameState, HUDCallbacks, QuestSnapshot, SquadAction, TimePreset } from '../types';
 
 export interface HUDRuntimeState {
   timePreset: TimePreset;
@@ -6,6 +6,7 @@ export interface HUDRuntimeState {
   glassesOn: boolean;
   muted: boolean;
   prompt: string | null;
+  inSquadCircle: boolean;
 }
 
 const TIME_LABELS: Record<TimePreset, string> = {
@@ -74,6 +75,7 @@ export class HUD {
   private btnRestart!: HTMLButtonElement;
 
   // Bottom bar
+  private squadBarEl!: HTMLElement;
   private promptEl!: HTMLElement;
   private toastEl!: HTMLElement;
   private toastTitle!: HTMLElement;
@@ -210,6 +212,28 @@ export class HUD {
             <div class="toast-message" data-el="toast-message"></div>
           </div>
 
+          <div class="hud-squad-bar hidden" data-el="squad-bar" role="toolbar" aria-label="Campus Squad Hangout Actions">
+            <span class="squad-bar-badge">CAMPUS SQUAD &bull; FEUER &amp; CHILL</span>
+            <div class="squad-bar-actions">
+              <button type="button" class="squad-btn" data-squad-action="joke">
+                <span class="squad-key">1</span>
+                <span class="squad-label">Schnell/Snail Joke</span>
+              </button>
+              <button type="button" class="squad-btn squad-btn-feuer" data-squad-action="feuer">
+                <span class="squad-key">2</span>
+                <span class="squad-label">Stoke the Feuer</span>
+              </button>
+              <button type="button" class="squad-btn" data-squad-action="cheers">
+                <span class="squad-key">3</span>
+                <span class="squad-label">Squad Cheers!</span>
+              </button>
+              <button type="button" class="squad-btn" data-squad-action="beckon">
+                <span class="squad-key">4</span>
+                <span class="squad-label">Call Friend Over</span>
+              </button>
+            </div>
+          </div>
+
           <div class="hud-prompt hidden" data-el="prompt"></div>
 
           <div class="hud-panel hud-route-bar">
@@ -301,6 +325,7 @@ export class HUD {
     this.btnMute = q<HTMLButtonElement>('[data-action="toggle-mute"]');
     this.btnRestart = q<HTMLButtonElement>('[data-action="restart"]');
 
+    this.squadBarEl = q('[data-el="squad-bar"]');
     this.promptEl = q('[data-el="prompt"]');
     this.toastEl = q('[data-el="toast"]');
     this.toastTitle = q('[data-el="toast-title"]');
@@ -328,6 +353,15 @@ export class HUD {
     this.btnGlasses.addEventListener('click', () => this.callbacks.onToggleGlasses());
     this.btnMute.addEventListener('click', () => this.callbacks.onToggleMute());
     this.btnRestart.addEventListener('click', () => this.callbacks.onRestart());
+    this.root.querySelectorAll<HTMLButtonElement>('[data-squad-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.squadAction as SquadAction | undefined;
+        if (action) {
+          this.callbacks.onSquadAction(action);
+        }
+        btn.blur();
+      });
+    });
   }
 
   public triggerCameraFlash(): void {
@@ -444,6 +478,9 @@ export class HUD {
         : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
     }
     this.btnMute.classList.toggle('muted', state.muted);
+
+    // Squad Hangout Action Bar (only visible inside the campfire circle)
+    this.squadBarEl.classList.toggle('hidden', !state.inSquadCircle);
 
     // Contextual [E] interaction prompt
     if (state.prompt) {
