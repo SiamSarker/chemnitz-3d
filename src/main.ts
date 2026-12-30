@@ -1029,7 +1029,7 @@ if (initialView && qaViews[initialView]) {
     );
   } else if (initialView === 'reunion-mingle') {
     reunion.setFormation('roam');
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < 90; i++) {
       reunion.update(0.05, i * 0.05, player.position, true, () => {});
     }
   }

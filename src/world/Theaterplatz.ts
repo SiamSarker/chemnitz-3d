@@ -2014,27 +2014,25 @@ export function buildTheaterplatz(): TheaterplatzData {
     },
   ];
 
-  // Wide, non-overlapping spread around Theaterplatz (all strictly inside safe roam zone!)
+  // Cozy central Theaterplatz courtyard groups of 2, 3, or 4 around the fountain & Opernhaus
   const roamSpots: FriendAnchor[] = [
-    // 0 Anas & 1 Sooha together north of fountain (Opernhaus promenade)
-    { pos: new THREE.Vector3(-65.2, PLAZA_Y, -340.6), yaw: -Math.PI / 2, activity: 'teach' },
-    { pos: new THREE.Vector3(-63.4, PLAZA_Y, -340.6), yaw: Math.PI / 2, activity: 'couple' },
-    // 2 Jannatul northeast promenade
-    { pos: new THREE.Vector3(-53.5, PLAZA_Y, -338.8), yaw: 1.8, activity: 'coffee' },
-    // 3 Aurpy west plaza near St.-Petri-Kirche
-    { pos: new THREE.Vector3(-72.8, PLAZA_Y, -333.5), yaw: -1.4, activity: 'chat' },
-    // 4 Rajeet east-southeast of fountain
-    { pos: new THREE.Vector3(-54.0, PLAZA_Y, -326.5), yaw: 1.2, activity: 'tech' },
-    // 5 Shakil southwest of fountain (paired with Mahi)
-    { pos: new THREE.Vector3(-70.2, PLAZA_Y, -325.2), yaw: Math.PI / 2, activity: 'coffee' },
-    // 6 Swapnil southeast south of dining pavilion
-    { pos: new THREE.Vector3(-55.5, PLAZA_Y, -315.4), yaw: 0.4, activity: 'music' },
-    // 7 Jobayer southwest south of dining pavilion
-    { pos: new THREE.Vector3(-67.5, PLAZA_Y, -315.4), yaw: -0.4, activity: 'camera' },
-    // 8 Mahi southwest of fountain (paired with Shakil)
-    { pos: new THREE.Vector3(-72.0, PLAZA_Y, -325.2), yaw: -Math.PI / 2, activity: 'chat' },
-    // 9 Mizan east of fountain (clear of Rajeet & Mahi/Shakil)
-    { pos: new THREE.Vector3(-56.2, PLAZA_Y, -333.5), yaw: 1.5, activity: 'chat' },
+    // Group A (North Opernhaus promenade, around (-64.2, -338.4)): Anas, Sooha, Jannatul
+    { pos: new THREE.Vector3(-65.2, PLAZA_Y, -338.4), yaw: -Math.PI / 2, activity: 'teach' },
+    { pos: new THREE.Vector3(-63.7, PLAZA_Y, -337.5), yaw: Math.PI * 0.72, activity: 'couple' },
+    { pos: new THREE.Vector3(-63.7, PLAZA_Y, -339.3), yaw: Math.PI * 0.28, activity: 'coffee' },
+    // Group B (East fountain courtyard, around (-55.0, -330.2)): Aurpy, Rajeet, Swapnil, Mizan
+    { pos: new THREE.Vector3(-56.3, PLAZA_Y, -330.2), yaw: -Math.PI / 2, activity: 'chat' },
+    { pos: new THREE.Vector3(-55.0, PLAZA_Y, -331.5), yaw: Math.PI, activity: 'tech' },
+    // 5 Shakil in Group C (West fountain courtyard, around (-69.0, -330.6))
+    { pos: new THREE.Vector3(-68.4, PLAZA_Y, -329.7), yaw: Math.PI * 0.78, activity: 'coffee' },
+    // 6 Swapnil in Group B
+    { pos: new THREE.Vector3(-53.7, PLAZA_Y, -330.2), yaw: Math.PI / 2, activity: 'music' },
+    // 7 Jobayer in Group C
+    { pos: new THREE.Vector3(-68.4, PLAZA_Y, -331.5), yaw: Math.PI * 0.22, activity: 'camera' },
+    // 8 Mahi in Group C
+    { pos: new THREE.Vector3(-70.1, PLAZA_Y, -330.6), yaw: -Math.PI / 2, activity: 'chat' },
+    // 9 Mizan in Group B
+    { pos: new THREE.Vector3(-55.0, PLAZA_Y, -328.9), yaw: 0, activity: 'chat' },
   ];
 
   const friendSpots: Record<ReunionFormation, FriendAnchor[]> = {
