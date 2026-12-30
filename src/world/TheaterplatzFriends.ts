@@ -80,6 +80,7 @@ interface FriendEntity {
   roamTimer: number;
   chatPartnerIndex: number;
   playerGreetCooldown: number;
+  pairListenCooldown: number;
   waypoints: THREE.Vector3[];
   moving: boolean;
   walkCycle: number;
@@ -110,7 +111,7 @@ const WEST_CLEAR_X = -69.2;
 const EAST_CLEAR_X = -54.8;
 
 const WALK_SPEED = 5.2;
-const ROAM_WALK_SPEED = 2.35;
+const ROAM_WALK_SPEED = 2.05;
 const INTERACT_RADIUS = 3.6;
 const TABLE_INTERACT_RADIUS = 3.8;
 const SKIT_SPACING = 2.4;
@@ -448,6 +449,7 @@ interface PairDialogue {
   pair?: [number, number];
   a: string;
   b: string;
+  c?: string;
 }
 
 const PAIR_DIALOGUES: PairDialogue[] = [
@@ -455,38 +457,51 @@ const PAIR_DIALOGUES: PairDialogue[] = [
     pair: [0, 1],
     a: 'Look at the Opernhaus symmetry, Sooha — textbook Neo-Baroque!',
     b: 'Husband, take one breath without lecturing! Come look at the fountain instead!',
+    c: 'Fine, fine — bonus marks only if we grab hot cha after this!',
   },
   {
     pair: [4, 9],
     a: 'Bro, I swear the fountain water physics are smoother than uni lab PCs.',
     b: 'Haha classic Rajeet! Let’s just enjoy Chemnitz before you inspect the Wi-Fi too!',
+    c: 'Already pinged it — 18 ms! Totally solid reunion server.',
   },
   {
     pair: [8, 5],
     a: 'Walking past St.-Petri-Kirche feels like we’re in a postcard!',
     b: 'For real, Mahi! Way better view than the morning traffic back home!',
+    c: 'Zero horns, cool breeze, and hot singara? Ten out of ten!',
   },
   {
     pair: [3, 2],
-    a: 'Jannatul, my jet lag is gone the moment we started strolling together!',
+    a: 'Jannatul, my jet lag is gone the moment we started chatting together!',
     b: 'Same Aurpy! Wait till Swapnil starts playing by the Opernhaus steps!',
+    c: 'That’s going to make me miss uni campus all over again.',
   },
   {
     pair: [6, 7],
-    a: 'Jobayer, snap a candid walking shot right in front of those columns!',
+    a: 'Jobayer, snap a candid shot right in front of those tall columns!',
     b: 'Already framing it, bro — golden hour light hits that guitar perfectly!',
+    c: 'Nice! Send that straight to the group chat before I forget the chords.',
   },
   {
-    a: 'Remember pacing the campus corridor right before viva exams?',
-    b: 'Haha now we’re pacing Theaterplatz with zero exams and full adda!',
+    a: 'Remember standing in the campus corridor right before viva exams?',
+    b: 'Haha now we’re chilling at Theaterplatz with zero exams and full adda!',
+    c: 'Honestly the best upgrade of our whole lives.',
   },
   {
-    a: 'This stroll around the fountain feels SO peaceful — we should do this more!',
-    b: '100%! Wait till Siam catches up and joins the conversation!',
+    a: 'This breeze around the fountain feels SO peaceful — we should do this more!',
+    b: '100%! So good catching up properly instead of rushing through texts.',
+    c: 'Nothing beats standing here laughing face to face.',
   },
   {
-    a: 'Who’s up for another round of hot cha and singara after this lap?',
-    b: 'Don’t even ask twice — race you back past the Opernhaus!',
+    a: 'Who’s up for another round of hot cha and singara in a few minutes?',
+    b: 'Don’t even ask twice — you save the bench and I’ll grab the cups!',
+    c: 'Deal! Make mine extra strong.',
+  },
+  {
+    a: 'Still can’t believe all ten of us made it to Chemnitz together.',
+    b: 'From uni canteen jokes to European squares — wild timeline, bro!',
+    c: 'Definitely taking a hundred photos before sunset.',
   },
 ];
 
@@ -1171,6 +1186,7 @@ function buildFriendEntity(
     roamTimer: 0,
     chatPartnerIndex: -1,
     playerGreetCooldown: 0,
+    pairListenCooldown: 0,
     waypoints: [],
     moving: false,
     walkCycle: index * 0.7,
@@ -1351,6 +1367,7 @@ export function createTheaterplatzFriends(
       friend.mingleTimer = 0;
       friend.chatPartnerIndex = -1;
       friend.playerGreetCooldown = 0;
+      friend.pairListenCooldown = 0;
 
       if (snapImmediately) {
         friend.pos.copy(anchor.pos);
@@ -1359,7 +1376,7 @@ export function createTheaterplatzFriends(
         friend.moving = false;
         friend.mingleState = nextSeated ? 'seated' : 'mingling';
         friend.roamState = f === 'roam' ? 'stroll_pause' : 'walking';
-        friend.roamTimer = f === 'roam' ? 0.8 + (friend.index % 5) * 0.65 : 0;
+        friend.roamTimer = f === 'roam' ? 2.8 + (friend.index % 5) * 0.9 : 0;
         friend.turnTimer = 0;
         friend.waveTimer = 0;
         friend.talkTimer = 0;
@@ -1390,15 +1407,61 @@ export function createTheaterplatzFriends(
           friend.moving = true;
           friend.mingleState = nextSeated ? 'walking_back' : 'mingling';
           friend.roamState = 'walking';
-          friend.roamTimer = 0.8 + (friend.index % 5) * 0.65;
+          friend.roamTimer = 2.8 + (friend.index % 5) * 0.9;
         } else {
           friend.waypoints = [];
           friend.moving = false;
           friend.mingleState = nextSeated ? 'seated' : 'mingling';
           friend.roamState = f === 'roam' ? 'stroll_pause' : 'walking';
-          friend.roamTimer = f === 'roam' ? 0.8 + (friend.index % 5) * 0.65 : 0;
+          friend.roamTimer = f === 'roam' ? 2.8 + (friend.index % 5) * 0.9 : 0;
         }
         friend.turnTimer = 0;
+      }
+    }
+
+    // Seed two relaxed casual talking pairs when entering Mingle ('roam')
+    if (f === 'roam') {
+      const seedPairs: Array<[number, number, [number, number], [number, number], number]> = [
+        [0, 1, [-64.5, -340.5], [-62.9, -340.5], 12.5], // Anas & Sooha near Opernhaus steps
+        [8, 5, [-56.0, -333.2], [-54.5, -333.2], 14.0], // Mahi & Shakil east of fountain
+      ];
+      for (const [idxA, idxB, [ax, az], [bx, bz], dur] of seedPairs) {
+        const fa = friends[idxA];
+        const fb = friends[idxB];
+        if (!fa || !fb) continue;
+        fa.chatPartnerIndex = idxB;
+        fb.chatPartnerIndex = idxA;
+        fa.targetPos.set(ax, getGroundY(ax, az), az);
+        fb.targetPos.set(bx, getGroundY(bx, bz), bz);
+        fa.targetYaw = Math.atan2(-(bx - ax), -(bz - az));
+        fb.targetYaw = Math.atan2(-(ax - bx), -(az - bz));
+        fa.roamTimer = dur;
+        fb.roamTimer = dur;
+        if (snapImmediately) {
+          fa.pos.copy(fa.targetPos);
+          fb.pos.copy(fb.targetPos);
+          fa.yaw = fa.targetYaw;
+          fb.yaw = fb.targetYaw;
+          fa.waypoints = [];
+          fb.waypoints = [];
+          fa.moving = false;
+          fb.moving = false;
+          fa.roamState = 'chatting_friend';
+          fb.roamState = 'chatting_friend';
+          fa.group.position.copy(fa.pos);
+          fb.group.position.copy(fb.pos);
+          fa.group.rotation.y = fa.yaw;
+          fb.group.rotation.y = fb.yaw;
+        } else {
+          const aSeated = fa.anchorSeated && fa.mingleState === 'seated';
+          const bSeated = fb.anchorSeated && fb.mingleState === 'seated';
+          fa.waypoints = buildWaypoints(fa.pos.x, fa.pos.z, aSeated, ax, az, false);
+          fb.waypoints = buildWaypoints(fb.pos.x, fb.pos.z, bSeated, bx, bz, false);
+          fa.moving = true;
+          fb.moving = true;
+          fa.roamState = 'walking';
+          fb.roamState = 'walking';
+        }
       }
     }
   };
@@ -1517,9 +1580,19 @@ export function createTheaterplatzFriends(
 
     if (!closest) return null;
     const target = closest;
+    let promptLabel = `Chat with ${target.profile.name}`;
+    if (
+      formation === 'roam' &&
+      target.roamState === 'chatting_friend' &&
+      target.chatPartnerIndex >= 0 &&
+      target.chatPartnerIndex < friends.length
+    ) {
+      const partner = friends[target.chatPartnerIndex];
+      promptLabel = `Join ${target.profile.name} & ${partner.profile.name}`;
+    }
     return {
       id: `reunion-chat-${target.profile.name.toLowerCase()}`,
-      label: `Chat with ${target.profile.name}`,
+      label: promptLabel,
       position: new THREE.Vector3(target.pos.x, target.pos.y + 1.0, target.pos.z),
       radius: INTERACT_RADIUS,
       active: true,
@@ -1676,7 +1749,7 @@ export function createTheaterplatzFriends(
   const startRoamWalk = (friend: FriendEntity) => {
     detachChatPartner(friend);
 
-    if (Math.random() < 0.55) {
+    if (Math.random() < 0.72) {
       const partner = findChatPartner(friend);
       if (partner) {
         // Pick a safe spot 1.55m away from partner
@@ -1759,8 +1832,16 @@ export function createTheaterplatzFriends(
         sparkle: true,
       },
     ];
+    if (dialogue.c) {
+      skitQueue.push({
+        friendIndex: first.index,
+        text: dialogue.c,
+        delay: SKIT_SPACING,
+        sparkle: false,
+      });
+    }
     skitTimer = SKIT_SPACING;
-    pairChatToastCooldown = 6.5;
+    pairChatToastCooldown = 4.5;
     ambientTimer = Math.max(ambientTimer, 7.5);
   };
 
@@ -1845,7 +1926,7 @@ export function createTheaterplatzFriends(
       if (wasMoving && formation === 'roam') {
         if (friend.chatPartnerIndex >= 0 && friend.chatPartnerIndex < friends.length) {
           const partner = friends[friend.chatPartnerIndex];
-          const chatDur = 4.0 + Math.random() * 1.6;
+          const chatDur = 9.5 + Math.random() * 5.0;
           friend.roamState = 'chatting_friend';
           friend.roamTimer = chatDur;
           partner.roamState = 'chatting_friend';
@@ -1864,12 +1945,23 @@ export function createTheaterplatzFriends(
           partner.turnTimer = 0;
           friend.talkTimer = 2.2;
           partner.talkTimer = 0.8;
-          if (skitQueue.length === 0 && pairChatToastCooldown <= 0) {
+          const midX = (friend.pos.x + partner.pos.x) * 0.5;
+          const midZ = (friend.pos.z + partner.pos.z) * 0.5;
+          const midDist = Math.hypot(playerPos.x - midX, playerPos.z - midZ);
+          if (
+            midDist <= 5.2 &&
+            skitQueue.length === 0 &&
+            pairChatToastCooldown <= 0 &&
+            friend.pairListenCooldown <= 0
+          ) {
+            sound.playLaughChime();
             triggerPairDialogue(friend, partner, onSpeak);
+            friend.pairListenCooldown = 11.5;
+            partner.pairListenCooldown = 11.5;
           }
         } else {
           friend.roamState = 'stroll_pause';
-          friend.roamTimer = 1.0 + Math.random() * 1.4;
+          friend.roamTimer = 3.5 + Math.random() * 3.0;
         }
       }
 
@@ -2320,19 +2412,36 @@ export function createTheaterplatzFriends(
       !friend.moving &&
       (friend.roamState === 'chatting_friend' || friend.roamState === 'chatting_player')
     ) {
-      headX += Math.sin(elapsed * 4.2 + p) * 0.07;
-      torsoY += Math.sin(elapsed * 2.1 + p) * 0.08;
-      if (friend.profile.style !== 'rajeet' && friend.profile.style !== 'swapnil') {
-        rArmX = 0.36 + Math.sin(elapsed * 3.8 + p) * 0.22;
-        rArmZ = 0.18 + Math.cos(elapsed * 2.4 + p) * 0.1;
-        rForeX = 0.52 + Math.sin(elapsed * 4.6 + p) * 0.22;
-        lArmX = 0.22 + Math.cos(elapsed * 2.9 + p) * 0.12;
-        lForeX = 0.38 + Math.cos(elapsed * 3.4 + p) * 0.14;
+      const isPairChat = friend.roamState === 'chatting_friend' && friend.chatPartnerIndex >= 0;
+      const pairSeed = isPairChat
+        ? Math.min(friend.index, friend.chatPartnerIndex) * 1.7
+        : p;
+      const isSpeakerTurn = isPairChat
+        ? (Math.sin(elapsed * 0.9 + pairSeed) > 0) === (friend.index < friend.chatPartnerIndex)
+        : true;
+      if (isSpeakerTurn) {
+        headX += Math.sin(elapsed * 4.4 + p) * 0.08;
+        torsoY += Math.sin(elapsed * 2.2 + p) * 0.09;
+        if (friend.profile.style !== 'rajeet' && friend.profile.style !== 'swapnil') {
+          rArmX = 0.42 + Math.sin(elapsed * 4.0 + p) * 0.24;
+          rArmZ = 0.2 + Math.cos(elapsed * 2.6 + p) * 0.1;
+          rForeX = 0.56 + Math.sin(elapsed * 4.8 + p) * 0.24;
+          lArmX = 0.24 + Math.cos(elapsed * 3.0 + p) * 0.12;
+          lForeX = 0.4 + Math.cos(elapsed * 3.5 + p) * 0.14;
+        }
+      } else {
+        // Attentive listening nod
+        headX += Math.sin(elapsed * 2.6 + p) * 0.06;
+        torsoY += Math.sin(elapsed * 1.2 + p) * 0.03;
       }
     }
 
     // Look gently toward whoever spoke last, Anas/Sooha glancing at each other, or nearby Siam!
-    if (!isPhoto && lastSpeakerIndex !== friend.index) {
+    if (
+      !isPhoto &&
+      !(formation === 'roam' && friend.roamState === 'chatting_friend') &&
+      lastSpeakerIndex !== friend.index
+    ) {
       let gazeTargetPos: THREE.Vector3 | null = null;
       let gazeMaxDistSq = isSeatedPose ? 64 : 36;
       if (isSeatedPose && lastSpeakerIndex >= 0 && lastSpeakerIndex < friends.length) {
@@ -2433,8 +2542,8 @@ export function createTheaterplatzFriends(
           skitTimer = skitQueue[0].delay;
         }
       }
-    } else if (inPlaza) {
-      // Ambient roam / café banter every 7.5–10s when no skit is active
+    } else if (inPlaza && formation === 'cafe') {
+      // Ambient table banter every 7.5–10s (skipped in Mingle so toasts are earshot-only!)
       ambientTimer -= safeDt;
       if (ambientTimer <= 0) {
         const speaker = friends[ambientCursor % friends.length];
@@ -2490,21 +2599,56 @@ export function createTheaterplatzFriends(
       if (friend.playerGreetCooldown > 0) {
         friend.playerGreetCooldown = Math.max(0, friend.playerGreetCooldown - safeDt);
       }
+      if (friend.pairListenCooldown > 0) {
+        friend.pairListenCooldown = Math.max(0, friend.pairListenCooldown - safeDt);
+      }
 
-      // Lively Mingle ('roam') AI: continuous strolling, pair conversations & proximity greetings to Siam
+      // Relaxed Mingle ('roam') AI: casual talking pairs Siam can listen in on + strolling friends + solo greetings
       if (formation === 'roam') {
         const pdx = playerPos.x - friend.pos.x;
         const pdz = playerPos.z - friend.pos.z;
         const pDist = Math.hypot(pdx, pdz);
 
-        // Proximity auto-talk when Siam walks near a friend
+        // Listen in when Siam walks near a casually talking pair (without breaking them apart!)
         if (
           inPlaza &&
-          pDist <= 3.3 &&
+          friend.roamState === 'chatting_friend' &&
+          !friend.moving &&
+          friend.chatPartnerIndex > friend.index &&
+          friend.chatPartnerIndex < friends.length
+        ) {
+          const partner = friends[friend.chatPartnerIndex];
+          if (partner.roamState === 'chatting_friend' && !partner.moving) {
+            const midX = (friend.pos.x + partner.pos.x) * 0.5;
+            const midZ = (friend.pos.z + partner.pos.z) * 0.5;
+            const midDist = Math.hypot(playerPos.x - midX, playerPos.z - midZ);
+            if (midDist <= 5.0) {
+              // Keep chatting naturally while Siam listens in
+              friend.roamTimer = Math.max(friend.roamTimer, 6.8);
+              partner.roamTimer = Math.max(partner.roamTimer, 6.8);
+              if (
+                skitQueue.length === 0 &&
+                pairChatToastCooldown <= 0 &&
+                friend.pairListenCooldown <= 0
+              ) {
+                sound.playLaughChime();
+                triggerPairDialogue(friend, partner, onSpeak);
+                friend.pairListenCooldown = 11.5;
+                partner.pairListenCooldown = 11.5;
+              }
+            }
+          }
+        }
+
+        // Gentle solo proximity greeting when Siam walks near a friend who isn't in a pair chat
+        if (
+          inPlaza &&
+          pDist <= 3.1 &&
+          friend.roamState !== 'chatting_friend' &&
           friend.roamState !== 'chatting_player' &&
+          friend.chatPartnerIndex === -1 &&
           friend.playerGreetCooldown <= 0
         ) {
-          detachChatPartner(friend);
           friend.moving = false;
           friend.waypoints = [];
           friend.roamState = 'chatting_player';
@@ -2515,7 +2659,7 @@ export function createTheaterplatzFriends(
           friend.turnTimer = 0;
           friend.targetYaw = Math.atan2(-pdx, -pdz);
           lastSpeakerIndex = friend.index;
-          if (playerApproachToastCooldown <= 0) {
+          if (skitQueue.length === 0 && playerApproachToastCooldown <= 0) {
             const line =
               friend.profile.chatLines[friend.chatCursor % friend.profile.chatLines.length];
             friend.chatCursor += 1;
