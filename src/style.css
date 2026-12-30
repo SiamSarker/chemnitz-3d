@@ -1582,6 +1582,43 @@ body,
   color: #ccfbf1;
 }
 
+/* Keep subtitles/dialogue toasts & interact prompt clear of touch controls on ALL phones & iPads */
+#hud-root.touch-controls-active .hud-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(250px + env(safe-area-inset-bottom, 0px));
+  width: min(500px, calc(100vw - 24px));
+  max-width: none;
+  transform: translateX(-50%) translateY(10px) scale(0.97);
+  z-index: 18;
+}
+
+#hud-root.touch-controls-active .hud-toast.visible {
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+#hud-root.touch-controls-active .hud-toast.fade-out {
+  transform: translateX(-50%) translateY(6px) scale(0.98);
+}
+
+#hud-root.touch-controls-active .hud-prompt {
+  max-width: calc(100vw - 240px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 700px) {
+  .mobile-joystick {
+    left: 22px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-actions {
+    right: 22px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 640px) {
   .hud-objectives {
     display: none;
@@ -1643,11 +1680,6 @@ body,
     width: calc(100vw - 16px);
   }
   .hud-toast {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(222px + env(safe-area-inset-bottom, 0px));
-    max-width: none;
     padding: 6px 12px;
   }
   .mobile-joystick {

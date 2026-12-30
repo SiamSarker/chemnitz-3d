@@ -17,16 +17,22 @@ export interface MobileInput {
 }
 
 /**
- * Returns true only on touch-first mobile/tablet viewports (or when `?mobile=1`
- * is explicitly passed for QA testing), keeping desktop completely clean.
+ * Returns true only on touch-first mobile/tablet viewports (including all iPads
+ * running iPadOS Safari, or when `?mobile=1` is explicitly passed for QA testing),
+ * keeping desktop completely clean.
  */
 export function isMobileTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
   if (new URLSearchParams(window.location.search).get('mobile') === '1') return true;
   const coarseNoHover = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-  const smallTouch =
-    navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 920;
-  return coarseNoHover || smallTouch;
+  const isIPadOS =
+    /iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const anyCoarseTouch =
+    window.matchMedia('(any-pointer: coarse)').matches && navigator.maxTouchPoints > 0;
+  const touchTabletOrPhone =
+    navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 1100;
+  return coarseNoHover || isIPadOS || anyCoarseTouch || touchTabletOrPhone;
 }
 
 function getShortInteractVerb(label: string): string {
@@ -47,6 +53,7 @@ function getShortInteractVerb(label: string): string {
 export class MobileControls {
   public readonly enabled: boolean;
 
+  private readonly mountEl: HTMLElement;
   private readonly root: HTMLElement | null = null;
   private readonly stickEl: HTMLElement | null = null;
   private readonly knobEl: HTMLElement | null = null;
@@ -65,6 +72,7 @@ export class MobileControls {
   private isVisible = false;
 
   constructor(mountEl: HTMLElement, callbacks: MobileControlsCallbacks) {
+    this.mountEl = mountEl;
     this.enabled = isMobileTouchDevice();
     if (!this.enabled) {
       return;
@@ -144,6 +152,7 @@ export class MobileControls {
     if (this.isVisible !== state.visible) {
       this.isVisible = state.visible;
       this.root.classList.toggle('hidden', !state.visible);
+      this.mountEl.classList.toggle('touch-controls-active', state.visible);
       if (!state.visible) {
         this.resetStick();
       }
