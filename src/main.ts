@@ -1033,4 +1033,7 @@ if (initialView && qaViews[initialView]) {
       reunion.update(0.05, i * 0.05, player.position, true, () => {});
     }
   }
+} else {
+  resetWorldForPlay('FREEROAM');
+  cameraController.setAngles(0.08, 0.28, 11.2);
 }

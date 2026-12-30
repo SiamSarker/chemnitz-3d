@@ -416,7 +416,7 @@ function makeBackdropTerrainAndHills(): THREE.Group {
 
 function buildCollectibles(): CollectibleCup[] {
   const spots: { id: string; x: number; z: number }[] = [
-    { id: 'cup-1-courtyard', x: -10.5, z: 4.0 },
+    { id: 'cup-1-courtyard', x: -9.8, z: -8.5 },
     { id: 'cup-2-aldi', x: 9.1, z: -36.5 },
     { id: 'cup-3-kiosk-approach', x: 9.4, z: -78.0 },
     { id: 'cup-4-crosswalk', x: 0.0, z: -135.0 },
