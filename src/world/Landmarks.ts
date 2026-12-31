@@ -2227,7 +2227,7 @@ export function buildCampusZone(): CampusZoneResult {
 
   group.add(goalPortal);
 
-  // Campus trees framing the lawn and behind the Hörsaalgebäude
+  // Campus trees framing the lawn and behind the Hörsaalgebäude (with solid trunk colliders)
   const campusTrees: [number, number, number, number][] = [
     [-11.5, -284, 1.15, 1],
     [11.5, -284, 1.12, 0],
@@ -2240,6 +2240,314 @@ export function buildCampusZone(): CampusZoneResult {
   ];
   for (const [tx, tz, sc, v] of campusTrees) {
     group.add(makeStylizedTree(tx, SIDEWALK_Y, tz, sc, v));
+    addCollider(colliders, tx, tz, 0.7, 0.7, 4.5);
+  }
+
+  // 5) Inlaid Campus Plaza Paving, Medallion & Branching Paths (keeps tramway & central walk open!)
+  const borderStoneMat = stdMat(0x8e9996, 0.9, 0.02);
+  const pathWarmMat = stdMat(0xcbbda5, 0.9, 0.02);
+  const tealInlayMat = stdMat(TU_TEAL, 0.85, 0.04);
+
+  for (const bx of [-5.4, 5.4]) {
+    const strip = makeBox(0.36, 0.026, 62, borderStoneMat, false, true);
+    strip.position.set(bx, SIDEWALK_Y + 0.013, -311);
+    group.add(strip);
+  }
+
+  // Circular inlaid medallion centered at (0, -322) directly beneath cup-8-campus
+  const medallionOuter = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.35, 24), tealInlayMat);
+  medallionOuter.rotation.x = -Math.PI / 2;
+  medallionOuter.position.set(0, SIDEWALK_Y + 0.018, -322);
+  medallionOuter.receiveShadow = true;
+  group.add(medallionOuter);
+
+  const medallionInner = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), pathWarmMat);
+  medallionInner.rotation.x = -Math.PI / 2;
+  medallionInner.position.set(0, SIDEWALK_Y + 0.015, -322);
+  medallionInner.receiveShadow = true;
+  group.add(medallionInner);
+
+  const medallionAccent = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.35, 16), stdMat(0xf5b700, 0.82, 0.06));
+  medallionAccent.rotation.x = -Math.PI / 2;
+  medallionAccent.position.set(0, SIDEWALK_Y + 0.02, -322);
+  medallionAccent.receiveShadow = true;
+  group.add(medallionAccent);
+
+  // Branching warm stone connector paths West (Theaterplatz) & East (Feuer & Chill Squad)
+  const westPath = makeBox(20, 0.026, 3.2, pathWarmMat, false, true);
+  westPath.position.set(-16, SIDEWALK_Y + 0.013, -331);
+  group.add(westPath);
+  const eastPath = makeBox(9.2, 0.026, 3.2, pathWarmMat, false, true);
+  eastPath.position.set(10.6, SIDEWALK_Y + 0.013, -331);
+  group.add(eastPath);
+
+  // 6) Multi-Blade Directional Wayfinding Signpost at (4.8, -314)
+  const postMat = stdMat(0x1f2937, 0.5, 0.55);
+  const signpost = new THREE.Group();
+  signpost.position.set(4.8, SIDEWALK_Y, -314);
+  const mainPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.55, 8), postMat);
+  mainPole.position.y = 1.775;
+  mainPole.castShadow = true;
+  signpost.add(mainPole);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), stdMat(0xf5b700, 0.35, 0.6));
+  cap.position.y = 3.58;
+  signpost.add(cap);
+
+  const addBlade = (
+    y: number,
+    rotY: number,
+    lines: string[],
+    bg: string,
+    fg: string,
+    border: string
+  ) => {
+    const tex = createSignTexture(lines, {
+      width: 512,
+      height: 112,
+      bg,
+      fg,
+      border,
+      fontSize: 34,
+    });
+    const blade = new THREE.Group();
+    blade.position.y = y;
+    blade.rotation.y = rotY;
+    const body = makeBox(2.25, 0.48, 0.07, postMat);
+    body.position.x = 1.15;
+    blade.add(body);
+    const fFace = makeSignMesh(tex, 2.18, 0.42, nightGlows, 0.72);
+    fFace.position.set(1.15, 0, 0.04);
+    blade.add(fFace);
+    const bFace = makeSignMesh(tex, 2.18, 0.42, nightGlows, 0.72);
+    bFace.position.set(1.15, 0, -0.04);
+    bFace.rotation.y = Math.PI;
+    blade.add(bFace);
+    signpost.add(blade);
+  };
+  addBlade(3.15, Math.PI, ['← THEATERPLATZ REUNION'], '#0f3d47', '#fef3c7', '#2dd4bf');
+  addBlade(2.62, 0, ['FEUER & CHILL SQUAD →'], '#5c2408', '#fef3c7', '#f59e0b');
+  addBlade(2.09, Math.PI / 2, ['↑ HÖRSAALGEBÄUDE'], '#005f50', '#ffffff', '#d1fae5');
+  addBlade(1.56, -Math.PI / 2, ['↓ TRAM C11 • ZENTRUM'], '#1e3a8a', '#facc15', '#f5c518');
+
+  group.add(signpost);
+  addCollider(colliders, 4.8, -314, 0.45, 0.45, 3.4);
+
+  // 7) Illuminated Campus Directory / Guide Board at (-6.8, -281)
+  const guide = new THREE.Group();
+  guide.position.set(-6.8, SIDEWALK_Y, -281);
+  guide.rotation.y = 0.25;
+  for (const gx of [-1.1, 1.1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.35, 7), postMat);
+    leg.position.set(gx, 1.175, 0);
+    leg.castShadow = true;
+    guide.add(leg);
+  }
+  const boardFrame = makeBox(2.45, 1.5, 0.14, postMat);
+  boardFrame.position.set(0, 1.85, 0);
+  guide.add(boardFrame);
+  const guideTex = createSignTexture(
+    [
+      'TU CHEMNITZ • CAMPUS GUIDE',
+      '↑ HÖRSAALGEBÄUDE',
+      '← MENSA & THEATERPLATZ',
+      '→ BIBLIOTHEK & SQUAD',
+      '↓ C11 TRAM • ALDI • HOME',
+    ],
+    {
+      width: 640,
+      height: 360,
+      bg: '#0d2624',
+      fg: '#f8fafc',
+      border: '#2dd4bf',
+      accentBar: '#f5b700',
+      fontSize: 34,
+    }
+  );
+  const guideFront = makeSignMesh(guideTex, 2.28, 1.28, nightGlows, 0.85);
+  guideFront.position.set(0, 1.85, 0.08);
+  guide.add(guideFront);
+  const guideBack = makeSignMesh(guideTex, 2.28, 1.28, nightGlows, 0.85);
+  guideBack.position.set(0, 1.85, -0.08);
+  guideBack.rotation.y = Math.PI;
+  guide.add(guideBack);
+  group.add(guide);
+  addCollider(colliders, -6.8, -281, 2.4, 0.55, 2.6);
+
+  // Branch pointer signs toward Theaterplatz (West) & Feuer & Chill Squad (East)
+  const makeBranchSign = (
+    x: number,
+    z: number,
+    rotY: number,
+    label: string,
+    bg: string,
+    border: string
+  ) => {
+    const sg = new THREE.Group();
+    sg.position.set(x, SIDEWALK_Y, z);
+    sg.rotation.y = rotY;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.35, 7), postMat);
+    pole.position.y = 1.175;
+    pole.castShadow = true;
+    sg.add(pole);
+    const panel = makeBox(2.2, 0.52, 0.08, postMat);
+    panel.position.y = 2.12;
+    sg.add(panel);
+    const tex = createSignTexture([label], {
+      width: 560,
+      height: 118,
+      bg,
+      fg: '#fef3c7',
+      border,
+      fontSize: 34,
+    });
+    const f = makeSignMesh(tex, 2.08, 0.44, nightGlows, 0.78);
+    f.position.set(0, 2.12, 0.048);
+    sg.add(f);
+    const b = makeSignMesh(tex, 2.08, 0.44, nightGlows, 0.78);
+    b.position.set(0, 2.12, -0.048);
+    b.rotation.y = Math.PI;
+    sg.add(b);
+    group.add(sg);
+    addCollider(colliders, x, z, 0.45, 0.45, 2.6);
+  };
+  makeBranchSign(-10.8, -331, 0.5, '← THEATERPLATZ • 10 FRIENDS', '#0f3d47', '#2dd4bf');
+  makeBranchSign(10.6, -331, -0.5, 'FEUER & CHILL • SQUAD →', '#5c2408', '#f59e0b');
+
+  // 8) Raised Planter Islands, Benches & Warm Globe Streetlamps
+  const campusPlanters: [number, number, number][] = [
+    [-7.8, -316, 0x6f9658],
+    [7.8, -316, 0xcf8d3e],
+    [-7.8, -336, 0x729356],
+    [7.8, -336, 0xd46a40],
+  ];
+  for (const [px, pz, col] of campusPlanters) {
+    group.add(makePlanterBox(px, SIDEWALK_Y, pz, col));
+    addCollider(colliders, px, pz, 2.2, 2.2, 1.8);
+  }
+
+  group.add(makeBench(-6.6, SIDEWALK_Y, -296, Math.PI / 2));
+  group.add(makeBench(6.6, SIDEWALK_Y, -296, -Math.PI / 2));
+  group.add(makeBench(-6.2, SIDEWALK_Y, -326, Math.PI / 2));
+  group.add(makeBench(6.2, SIDEWALK_Y, -326, -Math.PI / 2));
+
+  const campusLamps: [number, number][] = [
+    [-6.6, -286],
+    [6.6, -286],
+    [-7.4, -308],
+    [7.4, -308],
+    [-7.4, -330],
+    [7.4, -330],
+  ];
+  for (const [lx, lz] of campusLamps) {
+    group.add(makeGlobeLamp(nightGlows, lx, SIDEWALK_Y, lz));
+  }
+
+  // 9) Classic German Litfaßsäule (Cylindrical Campus Poster Column) at (6.6, -282)
+  const column = new THREE.Group();
+  column.position.set(6.6, SIDEWALK_Y, -282);
+  const colBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.74, 0.36, 12),
+    stdMat(0x64748b, 0.85, 0.1)
+  );
+  colBase.position.y = 0.18;
+  colBase.castShadow = true;
+  column.add(colBase);
+  const colBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.58, 0.58, 2.45, 14),
+    stdMat(0xf8fafc, 0.78, 0.04)
+  );
+  colBody.position.y = 1.56;
+  colBody.castShadow = true;
+  column.add(colBody);
+  const posterBandSpecs: [number, number, number][] = [
+    [2.15, 0.52, 0x0d9488],
+    [1.48, 0.62, 0xf59e0b],
+    [0.86, 0.48, 0xe11d48],
+  ];
+  for (const [py, ph, color] of posterBandSpecs) {
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.595, 0.595, ph, 14),
+      stdMat(color, 0.72, 0.06)
+    );
+    band.position.y = py;
+    column.add(band);
+  }
+  const colCap = new THREE.Mesh(
+    new THREE.ConeGeometry(0.76, 0.52, 14),
+    stdMat(TU_TEAL, 0.6, 0.2)
+  );
+  colCap.position.y = 3.04;
+  colCap.castShadow = true;
+  column.add(colCap);
+  group.add(column);
+  addCollider(colliders, 6.6, -282, 1.25, 1.25, 3.4);
+
+  // 10) Outdoor Campus Ping-Pong Table (Tischtennisplatte) at (8.6, -301)
+  const tt = new THREE.Group();
+  tt.position.set(8.6, SIDEWALK_Y, -301);
+  const ttBase = makeBox(1.8, 0.72, 0.42, stdMat(0x94a3b8, 0.85, 0.06));
+  ttBase.position.y = 0.36;
+  tt.add(ttBase);
+  const ttTop = makeBox(2.55, 0.09, 1.48, stdMat(TU_TEAL, 0.55, 0.1), true, true);
+  ttTop.position.y = 0.76;
+  tt.add(ttTop);
+  const ttLineMat = stdMat(0xf8fafc, 0.65, 0.04);
+  const centerLine = makeBox(2.45, 0.015, 0.04, ttLineMat, false, true);
+  centerLine.position.y = 0.81;
+  tt.add(centerLine);
+  for (const lz of [-0.71, 0.71]) {
+    const edgeLine = makeBox(2.48, 0.015, 0.04, ttLineMat, false, true);
+    edgeLine.position.set(0, 0.81, lz);
+    tt.add(edgeLine);
+  }
+  const net = makeBox(0.035, 0.16, 1.54, stdMat(0xe2e8f0, 0.7, 0.15));
+  net.position.y = 0.88;
+  tt.add(net);
+  // Two tiny paddles + ping-pong ball resting on top
+  const paddleRed = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.025, 8),
+    stdMat(0xdc2626, 0.6, 0.08)
+  );
+  paddleRed.position.set(-0.72, 0.82, 0.32);
+  tt.add(paddleRed);
+  const paddleBlk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.025, 8),
+    stdMat(0x1e293b, 0.6, 0.08)
+  );
+  paddleBlk.position.set(0.68, 0.82, -0.28);
+  tt.add(paddleBlk);
+  const ttBall = new THREE.Mesh(
+    new THREE.SphereGeometry(0.042, 8, 6),
+    stdMat(0xfefce8, 0.35, 0.05)
+  );
+  ttBall.position.set(0.24, 0.85, 0.12);
+  tt.add(ttBall);
+  group.add(tt);
+  addCollider(colliders, 8.6, -301, 2.6, 1.6, 1.8);
+
+  // 11) Three Animated Campus Flagpoles flanking the Hörsaalgebäude terrace
+  const flagMeshes: THREE.Mesh[] = [];
+  const flagSpecs: [number, number, number][] = [
+    [-13.2, -342, TU_TEAL],
+    [-15.2, -342, 0x16a34a],
+    [13.2, -342, 0x1d4ed8],
+  ];
+  for (const [fx, fz, color] of flagSpecs) {
+    const fg = new THREE.Group();
+    fg.position.set(fx, SIDEWALK_Y, fz);
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.075, 7.6, 7),
+      stdMat(0xcbd5e1, 0.35, 0.72)
+    );
+    pole.position.y = 3.8;
+    pole.castShadow = true;
+    fg.add(pole);
+    const flag = makeBox(1.85, 1.05, 0.05, stdMat(color, 0.75, 0.05));
+    flag.position.set(0.95, 6.85, 0);
+    fg.add(flag);
+    flagMeshes.push(flag);
+    group.add(fg);
+    addCollider(colliders, fx, fz, 0.35, 0.35, 7.6);
   }
 
   const animate = (elapsed: number) => {
@@ -2250,6 +2558,9 @@ export function buildCampusZone(): CampusZoneResult {
     innerRing.rotation.y = -elapsed * 0.65;
     beaconPillar.rotation.y = elapsed * 0.4;
     pillarMat.opacity = 0.13 + Math.sin(elapsed * 2.2) * 0.04;
+    for (let i = 0; i < flagMeshes.length; i++) {
+      flagMeshes[i].rotation.y = Math.sin(elapsed * 2.4 + i * 1.3) * 0.16;
+    }
   };
 
   return { group, colliders, nightGlows, campusGoalPos, goalPortal, animate };

@@ -1417,8 +1417,8 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       }
 
       car.z += car.dir * car.speed * dt;
-      if (car.dir === 1 && car.z > 36) car.z = -318;
-      if (car.dir === -1 && car.z < -318) car.z = 36;
+      if (car.dir === 1 && car.z > 36) car.z = -262;
+      if (car.dir === -1 && car.z < -262) car.z = 36;
 
       car.group.position.z = car.z;
 

@@ -124,6 +124,9 @@ let hallBoardIndex = 0;
 let tramTimeIndex = 0;
 let bibNoteIndex = 0;
 let wishIndex = 0;
+let guideIndex = 0;
+let posterIndex = 0;
+let pongIndex = 0;
 let sittingInCircle = false;
 let photoMode = false;
 const benchStandPos = new THREE.Vector3();
@@ -181,17 +184,39 @@ const FOUNTAIN_WISHES = [
   'Plink! May exams go smoothly and flights bring everyone together again!',
   'Splash! Here’s to good health, cozy winters, and zero missed trams!',
 ];
+const CAMPUS_GUIDE_TIPS = [
+  '↑ North: Zentrales Hörsaalgebäude & main campus medallion!',
+  '← West: Mensa patio & Theaterplatz Reunion (10 friends!).',
+  '→ East: Universitätsbibliothek & Feuer & Chill Squad circle.',
+  '↓ South: C11 Tram Stop, Der Nischel, Kiosk, ALDI & Home.',
+];
+const CAMPUS_POSTERS = [
+  'DaF A1 Language Café — every Thursday evening near Mensa!',
+  'Opernhaus Chemnitz: student tickets from €8 right at Theaterplatz!',
+  'Unisport Tischtennis: casual evening rallies right outside Bibliothek!',
+  'Mensa Special: Sächsische Kartoffelsuppe & Quarkkäulchen today!',
+];
+const PING_PONG_RALLIES = [
+  'Ping-pong rally! 14-hit streak right outside Bibliothek — smooth backhand!',
+  'Edge ball! Classic Chemnitz afternoon break between lectures.',
+  'Table tennis match warmed up — Foyez demands a logical rematch!',
+];
 const BENCHES = [
   { id: 'bench-home', name: 'Courtyard Bench', pos: new THREE.Vector3(-12.6, 0.16, 9.2), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
   { id: 'bench-nischel-1', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -195), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
   { id: 'bench-nischel-2', name: 'Plaza Bench', pos: new THREE.Vector3(-13.2, 0.16, -215), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
   { id: 'bench-turm', name: 'Roter Turm Bench', pos: new THREE.Vector3(13.2, 0.16, -238), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(-0.14, 0, 0), standOffset: new THREE.Vector3(-1.15, 0, 0) },
+  { id: 'bench-campus-west', name: 'Campus Bench', pos: new THREE.Vector3(-6.2, 0.16, -326), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
+  { id: 'bench-campus-east', name: 'Campus Bench', pos: new THREE.Vector3(6.2, 0.16, -326), seatYaw: Math.PI / 2, seatOffset: new THREE.Vector3(-0.14, 0, 0), standOffset: new THREE.Vector3(-1.15, 0, 0) },
 ];
 const MAILBOX_POS = new THREE.Vector3(-14.1, 0.16, 1.1);
 const ALDI_DOOR_POS = new THREE.Vector3(12.2, 0.16, -42);
 const TRAM_TIMETABLE_POS = new THREE.Vector3(-11.2, 0.16, -175.0);
 const NISCHEL_SELFIE_POS = new THREE.Vector3(-15.5, 0.16, -205);
 const ROTER_TURM_PLAQUE_POS = new THREE.Vector3(15.2, 0.16, -228);
+const CAMPUS_GUIDE_POS = new THREE.Vector3(-6.8, 0.16, -281.0);
+const LITFASS_POS = new THREE.Vector3(6.6, 0.16, -282.0);
+const PING_PONG_POS = new THREE.Vector3(8.6, 0.16, -301.0);
 const MENSA_MENU_POS = new THREE.Vector3(-13.0, 0.16, -305);
 const BIB_BOARD_POS = new THREE.Vector3(12.5, 0.16, -305.0);
 const FOUNTAIN_TOSS_POS = new THREE.Vector3(-62.0, 0.16, -327.0);
@@ -883,6 +908,52 @@ function computeActiveInteractable(): Interactable | null {
       particles.emitBurst(FOUNTAIN_TOSS_POS.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x38bdf8, 16, 4.8);
       particles.emitBurst(FOUNTAIN_TOSS_POS.clone().add(new THREE.Vector3(0, 1.6, 0)), 0xfef08a, 10, 3.6);
       hud.showToast('Theaterplatz Fountain', wish, 3.6);
+    },
+  });
+
+  // Campus Directory Guide Board
+  consider({
+    id: 'campus-guide',
+    label: 'Read Campus Guide',
+    position: CAMPUS_GUIDE_POS,
+    radius: 4.2,
+    active: true,
+    onInteract: () => {
+      const tip = CAMPUS_GUIDE_TIPS[guideIndex % CAMPUS_GUIDE_TIPS.length];
+      guideIndex += 1;
+      sound.playPickup();
+      hud.showToast('TU Chemnitz • Campus Guide', tip, 3.6);
+    },
+  });
+
+  // German Litfaßsäule Campus Posters
+  consider({
+    id: 'campus-posters',
+    label: 'Read Campus Posters',
+    position: LITFASS_POS,
+    radius: 3.8,
+    active: true,
+    onInteract: () => {
+      const poster = CAMPUS_POSTERS[posterIndex % CAMPUS_POSTERS.length];
+      posterIndex += 1;
+      sound.playPickup();
+      hud.showToast('Litfaßsäule • Campus News', poster, 3.6);
+    },
+  });
+
+  // Campus Outdoor Ping-Pong Table
+  consider({
+    id: 'campus-pingpong',
+    label: 'Play Quick Ping-Pong Rally',
+    position: PING_PONG_POS,
+    radius: 3.6,
+    active: true,
+    onInteract: () => {
+      const msg = PING_PONG_RALLIES[pongIndex % PING_PONG_RALLIES.length];
+      pongIndex += 1;
+      sound.playCheersClink();
+      particles.emitBurst(PING_PONG_POS.clone().add(new THREE.Vector3(0, 1.25, 0)), 0xfef08a, 12, 4.2);
+      hud.showToast('Tischtennis • TU Chemnitz', msg, 3.4);
     },
   });
 
