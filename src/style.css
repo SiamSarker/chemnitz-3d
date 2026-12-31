@@ -1318,6 +1318,14 @@ body,
   color: #ffffff;
 }
 
+/* Explicit Reunion Mode Pills (Mingle | Table | Selfie) */
+.reunion-mode-btn.active {
+  background: rgba(45, 212, 191, 0.28);
+  border-color: rgba(45, 212, 191, 0.9);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.26);
+}
+
 /* Theaterplatz Crew Bio Popover + Recall Pills */
 .reunion-btn-crew.active,
 .reunion-btn-recall,

@@ -3,6 +3,7 @@ import type {
   HUDCallbacks,
   QuestSnapshot,
   QuickTravelTarget,
+  ReunionAction,
   ReunionFormation,
   SquadAction,
   TimePreset,
@@ -23,12 +24,6 @@ export interface HUDRuntimeState {
   squadStreetCount: number;
   reunionStreetCount: number;
 }
-
-const FORMATION_LABELS: Record<ReunionFormation, string> = {
-  roam: 'Mingle',
-  cafe: 'Table',
-  photo: 'Photo',
-};
 
 const TIME_LABELS: Record<TimePreset, string> = {
   golden: 'Golden',
@@ -106,7 +101,7 @@ export class HUD {
   private squadBeckonBtn!: HTMLButtonElement;
   private squadBeckonLabel!: HTMLElement;
   private reunionBarEl!: HTMLElement;
-  private reunionFormationLabel!: HTMLElement;
+  private reunionModeButtons!: NodeListOf<HTMLButtonElement>;
   private reunionRecallBtn!: HTMLButtonElement;
   private reunionRecallLabel!: HTMLElement;
   private btnCrew!: HTMLButtonElement;
@@ -321,11 +316,16 @@ export class HUD {
           </div>
 
           <div class="hud-reunion-bar hidden" data-el="reunion-bar" role="toolbar" aria-label="Theaterplatz Reunion Actions">
-            <span class="reunion-bar-badge"><span class="bar-dot bar-dot-reunion" aria-hidden="true"></span>TABLE</span>
+            <span class="reunion-bar-badge"><span class="bar-dot bar-dot-reunion" aria-hidden="true"></span>REUNION</span>
             <div class="reunion-bar-actions">
-              <button type="button" class="reunion-btn" data-reunion-action="cycle-formation">
-                <kbd class="reunion-key">1</kbd>
-                <span class="reunion-label" data-el="reunion-formation-label">Mingle</span>
+              <button type="button" class="reunion-btn reunion-mode-btn" data-reunion-action="mode-roam">
+                <span class="reunion-label">Mingle</span>
+              </button>
+              <button type="button" class="reunion-btn reunion-mode-btn" data-reunion-action="mode-cafe">
+                <span class="reunion-label">Table</span>
+              </button>
+              <button type="button" class="reunion-btn reunion-mode-btn" data-reunion-action="mode-photo">
+                <span class="reunion-label">Selfie</span>
               </button>
               <button type="button" class="reunion-btn" data-reunion-action="wave">
                 <kbd class="reunion-key">2</kbd>
@@ -337,7 +337,7 @@ export class HUD {
               </button>
               <button type="button" class="reunion-btn reunion-btn-photo" data-reunion-action="photo-mode">
                 <kbd class="reunion-key">P</kbd>
-                <span class="reunion-label">Photo Mode</span>
+                <span class="reunion-label">Photo</span>
               </button>
               <button type="button" class="reunion-btn reunion-btn-recall hidden" data-reunion-action="recall">
                 <span class="reunion-label" data-el="reunion-recall-label">Recall</span>
@@ -479,7 +479,7 @@ export class HUD {
     this.squadBeckonBtn = q<HTMLButtonElement>('[data-squad-action="beckon"]');
     this.squadBeckonLabel = q('[data-el="squad-beckon-label"]');
     this.reunionBarEl = q('[data-el="reunion-bar"]');
-    this.reunionFormationLabel = q('[data-el="reunion-formation-label"]');
+    this.reunionModeButtons = this.root.querySelectorAll<HTMLButtonElement>('.reunion-mode-btn');
     this.reunionRecallBtn = q<HTMLButtonElement>('[data-reunion-action="recall"]');
     this.reunionRecallLabel = q('[data-el="reunion-recall-label"]');
     this.btnCrew = q<HTMLButtonElement>('[data-action="toggle-crew"]');
@@ -568,13 +568,7 @@ export class HUD {
     });
     this.root.querySelectorAll<HTMLButtonElement>('[data-reunion-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const action = btn.dataset.reunionAction as
-          | 'cycle-formation'
-          | 'wave'
-          | 'banter'
-          | 'photo-mode'
-          | 'recall'
-          | undefined;
+        const action = btn.dataset.reunionAction as ReunionAction | undefined;
         if (action) {
           this.callbacks.onReunionAction(action);
         }
@@ -798,7 +792,10 @@ export class HUD {
 
     // Theaterplatz Reunion Action Bar (only visible in Theaterplatz & not in photo mode)
     this.reunionBarEl.classList.toggle('hidden', !state.inTheaterplatz || state.photoMode);
-    this.reunionFormationLabel.textContent = FORMATION_LABELS[state.reunionFormation];
+    const activeModeAction = `mode-${state.reunionFormation}`;
+    this.reunionModeButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.reunionAction === activeModeAction);
+    });
     const hasReunionStreet = state.reunionStreetCount > 0;
     this.reunionRecallBtn.classList.toggle('hidden', !hasReunionStreet);
     if (hasReunionStreet) {

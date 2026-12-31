@@ -4,7 +4,15 @@ export type GameState = 'TITLE' | 'RUSH' | 'FINISHED' | 'FREEROAM';
 export type TimePreset = 'golden' | 'day' | 'night';
 export type SquadAction = 'joke' | 'feuer' | 'cheers' | 'beckon';
 export type ReunionFormation = 'roam' | 'cafe' | 'photo';
-export type ReunionAction = 'cycle-formation' | 'wave' | 'banter' | 'photo-mode' | 'recall';
+export type ReunionAction =
+  | 'cycle-formation'
+  | 'mode-roam'
+  | 'mode-cafe'
+  | 'mode-photo'
+  | 'wave'
+  | 'banter'
+  | 'photo-mode'
+  | 'recall';
 export type QuickTravelTarget = 'home' | 'campus-circle' | 'theaterplatz';
 
 export interface AABB {

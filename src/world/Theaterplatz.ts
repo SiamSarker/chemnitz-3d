@@ -2041,9 +2041,99 @@ export function buildTheaterplatz(): TheaterplatzData {
     roam: roamSpots,
   };
 
+  // 10) Glowing Spatial Hotspots & Signs (Dinner Table + Opernhaus Selfie Spot)
+  const postDarkMat = stdMat(0x1f2937, 0.52, 0.5);
+  const makeHotspotSign = (
+    x: number,
+    z: number,
+    rotY: number,
+    lines: string[],
+    bg: string,
+    fg: string,
+    border: string
+  ) => {
+    const sg = new THREE.Group();
+    sg.position.set(x, PLAZA_Y, z);
+    sg.rotation.y = rotY;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.95, 7), postDarkMat);
+    pole.position.y = 0.975;
+    pole.castShadow = true;
+    sg.add(pole);
+    const frame = makeBox(1.85, 0.78, 0.09, postDarkMat);
+    frame.position.y = 1.72;
+    sg.add(frame);
+    const tex = createSignTexture(lines, {
+      width: 448,
+      height: 184,
+      bg,
+      fg,
+      border,
+      fontSize: 40,
+    });
+    const f = makeSignMesh(tex, 1.74, 0.71, nightGlows, 0.85);
+    f.position.set(0, 1.72, 0.052);
+    sg.add(f);
+    const b = makeSignMesh(tex, 1.74, 0.71, nightGlows, 0.85);
+    b.position.set(0, 1.72, -0.052);
+    b.rotation.y = Math.PI;
+    sg.add(b);
+    group.add(sg);
+    addCollider(colliders, x, z, 0.4, 0.4, 2.2);
+  };
+
+  // Dinner Table Hotspot floor ring (behind Siam's bench seat) & East-end sign
+  const tableRingMat = new THREE.MeshBasicMaterial({
+    color: 0xf5c518,
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const tableHotspotRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.96, 24), tableRingMat);
+  tableHotspotRing.rotation.x = -Math.PI / 2;
+  tableHotspotRing.position.set(-63.1, PLAZA_Y + 0.025, -322.6);
+  group.add(tableHotspotRing);
+  makeHotspotSign(
+    -54.6,
+    -320.2,
+    -0.35,
+    ['DINNER TABLE', '[E] CALL CREW'],
+    '#3b2314',
+    '#fef3c7',
+    '#f5c518'
+  );
+
+  // Opernhaus Group Selfie Spot floor ring & off-frustum left sign (won't photobomb selfies!)
+  const selfieRingMat = new THREE.MeshBasicMaterial({
+    color: 0x2dd4bf,
+    transparent: true,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const selfieHotspotRing = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 24), selfieRingMat);
+  selfieHotspotRing.rotation.x = -Math.PI / 2;
+  selfieHotspotRing.position.set(siamPhotoSpot.pos.x, PLAZA_Y + 0.025, siamPhotoSpot.pos.z);
+  group.add(selfieHotspotRing);
+  makeHotspotSign(
+    -68.2,
+    -343.2,
+    0.48,
+    ['SELFIE SPOT', '[E] CALL CREW'],
+    '#0f3d47',
+    '#fef3c7',
+    '#2dd4bf'
+  );
+
   const update = (_dt: number, elapsed: number, isNight: boolean) => {
     fountain.update(elapsed);
     pavilion.update(elapsed, isNight);
+    const pulseA = 1 + Math.sin(elapsed * 2.6) * 0.08;
+    const pulseB = 1 + Math.sin(elapsed * 2.6 + 1.4) * 0.08;
+    tableHotspotRing.scale.set(pulseA, pulseA, 1);
+    tableRingMat.opacity = 0.44 + Math.sin(elapsed * 2.6) * 0.2;
+    selfieHotspotRing.scale.set(pulseB, pulseB, 1);
+    selfieRingMat.opacity = 0.46 + Math.sin(elapsed * 2.6 + 1.4) * 0.2;
   };
 
   return {

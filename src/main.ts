@@ -6,6 +6,7 @@ import type {
   PlayerInput,
   QuickTravelTarget,
   ReunionAction,
+  ReunionFormation,
   SquadAction,
 } from './types';
 import { SoundManager } from './audio/SoundManager';
@@ -406,6 +407,46 @@ function quickTravel(target: QuickTravelTarget): void {
   }
 }
 
+const SELFIE_SPOT_POS = new THREE.Vector3(-64.9, 0.16, -343.4);
+const DINNER_TABLE_HOTSPOT_POS = new THREE.Vector3(-63.1, 0.16, -322.2);
+
+function applyReunionFormation(target: ReunionFormation): void {
+  reunion.setFormation(target, (speaker, text) => {
+    hud.showToast(speaker, text, 3.6);
+  });
+  if (target === 'photo') {
+    if (player.sitting) {
+      player.setSitting(false);
+      sittingInCircle = false;
+    }
+    const sp = theaterplatz.siamPhotoSpot;
+    player.setSelfieMode(true, sp.pos, sp.yaw);
+    cameraController.setSelfieCamera(
+      new THREE.Vector3(-65.0, 2.22, -340.6),
+      new THREE.Vector3(-61.9, 1.48, -347.8)
+    );
+  } else if (target === 'cafe') {
+    const wasSelfie = player.selfieMode;
+    player.setSelfieMode(false);
+    cameraController.setMode('PLAY');
+    if (wasSelfie) {
+      const sc = theaterplatz.siamCafeSpot;
+      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -322.6), -322.6);
+      player.yaw = sc.yaw;
+      player.group.rotation.y = sc.yaw;
+      player.velocity.set(0, 0, 0);
+      cameraController.setAngles(0.72, 0.3, 11.8);
+    }
+  } else {
+    if (player.sitting) {
+      player.setSitting(false, benchStandPos);
+      sittingInCircle = false;
+    }
+    player.setSelfieMode(false);
+    cameraController.setMode('PLAY');
+  }
+}
+
 function handleReunionAction(action: ReunionAction): void {
   sound.unlock();
   const state = quest.getState();
@@ -427,38 +468,24 @@ function handleReunionAction(action: ReunionAction): void {
     return;
   }
 
+  if (action === 'mode-roam') {
+    applyReunionFormation('roam');
+    return;
+  }
+  if (action === 'mode-cafe') {
+    applyReunionFormation('cafe');
+    return;
+  }
+  if (action === 'mode-photo') {
+    applyReunionFormation('photo');
+    return;
+  }
+
   if (action === 'cycle-formation') {
-    const next = reunion.cycleFormation((speaker, text) => {
-      hud.showToast(speaker, text, 3.6);
-    });
-    if (next === 'photo') {
-      if (player.sitting) {
-        player.setSitting(false);
-        sittingInCircle = false;
-      }
-      const sp = theaterplatz.siamPhotoSpot;
-      player.setSelfieMode(true, sp.pos, sp.yaw);
-      cameraController.setSelfieCamera(
-        new THREE.Vector3(-65.0, 2.22, -340.6),
-        new THREE.Vector3(-61.9, 1.48, -347.8)
-      );
-    } else if (next === 'cafe') {
-      player.setSelfieMode(false);
-      cameraController.setMode('PLAY');
-      const sc = theaterplatz.siamCafeSpot;
-      player.position.set(sc.pos.x, getCombinedGroundHeight(sc.pos.x, -322.6), -322.6);
-      player.yaw = sc.yaw;
-      player.group.rotation.y = sc.yaw;
-      player.velocity.set(0, 0, 0);
-      cameraController.setAngles(0.72, 0.3, 11.8);
-    } else {
-      if (player.sitting) {
-        player.setSitting(false, benchStandPos);
-        sittingInCircle = false;
-      }
-      player.setSelfieMode(false);
-      cameraController.setMode('PLAY');
-    }
+    const current = reunion.getFormation();
+    const next: ReunionFormation =
+      current === 'roam' ? 'cafe' : current === 'cafe' ? 'photo' : 'roam';
+    applyReunionFormation(next);
     return;
   }
 
@@ -634,7 +661,19 @@ function computeActiveInteractable(): Interactable | null {
   const state = quest.getState();
   if (state !== 'RUSH' && state !== 'FREEROAM') return null;
 
-  // 0. If currently sitting on a bench or in the campus squad circle
+  // 0a. If posing in Group Selfie Mode, let [E] / tap button snap the PNG immediately!
+  if (player.selfieMode) {
+    return {
+      id: 'selfie-snap',
+      label: 'Snap Group Selfie PNG! (Move to Exit)',
+      position: player.position,
+      radius: 99,
+      active: true,
+      onInteract: snapPngPhoto,
+    };
+  }
+
+  // 0b. If currently sitting on a bench or in the campus squad circle
   if (player.sitting) {
     return {
       id: sittingInCircle ? 'squad-stand' : 'bench-stand',
@@ -996,6 +1035,29 @@ function computeActiveInteractable(): Interactable | null {
     } else {
       consider(squadInt);
     }
+  }
+
+  // Theaterplatz Spatial Hotspots: Opernhaus Selfie Spot & Dinner Table Call Crew
+  if (!player.selfieMode) {
+    consider({
+      id: 'reunion-selfie-spot',
+      label: 'Call Everyone for Group Selfie!',
+      position: SELFIE_SPOT_POS,
+      radius: 3.8,
+      active: true,
+      onInteract: () => applyReunionFormation('photo'),
+    });
+  }
+
+  if (reunion.getFormation() !== 'cafe') {
+    consider({
+      id: 'reunion-table-call',
+      label: 'Call Everyone to Dinner Table',
+      position: DINNER_TABLE_HOTSPOT_POS,
+      radius: 4.0,
+      active: true,
+      onInteract: () => applyReunionFormation('cafe'),
+    });
   }
 
   // Theaterplatz Reunion friends chat / Long Dining Table sit
