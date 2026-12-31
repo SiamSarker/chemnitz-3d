@@ -1617,7 +1617,7 @@ export function createTheaterplatzFriends(
     return pts;
   };
 
-  let formation: ReunionFormation = 'cafe';
+  let formation: ReunionFormation = 'roam';
   let lastOnSpeak: ((name: string, text: string) => void) | null = null;
   let skitQueue: SkitEntry[] = [];
   let skitTimer = 0;
@@ -1994,7 +1994,7 @@ export function createTheaterplatzFriends(
   const cycleFormation = (onSpeak: (name: string, text: string) => void): ReunionFormation => {
     lastOnSpeak = onSpeak;
     const next: ReunionFormation =
-      formation === 'cafe' ? 'roam' : formation === 'roam' ? 'photo' : 'cafe';
+      formation === 'roam' ? 'cafe' : formation === 'cafe' ? 'photo' : 'roam';
     setFormation(next, onSpeak);
     return next;
   };
@@ -3444,16 +3444,17 @@ export function createTheaterplatzFriends(
       f.streetPauseTimer = 0;
       f.streetGreetCooldown = 0;
     }
-    applyFormationTargets('cafe', true);
-    // Start with Rajeet (Kiosk East) & Aurpy (Der Nischel West) strolling Chemnitz streets!
+    // Start with Rajeet (Kiosk East) & Aurpy (Der Nischel West) strolling Chemnitz streets,
+    // then form cozy Mingle groups for the remaining 8 friends at Theaterplatz!
     if (friends[4]) sendFriendToStreet(friends[4], 0);
     if (friends[3]) sendFriendToStreet(friends[3], 1);
+    applyFormationTargets('roam', true);
   };
 
-  // Spawn Theaterplatz crew at the Long Table, with Rajeet & Aurpy out on Chemnitz streets!
-  applyFormationTargets('cafe', true);
+  // Spawn Theaterplatz crew mingling around the fountain, with Rajeet & Aurpy out on Chemnitz streets!
   if (friends[4]) sendFriendToStreet(friends[4], 0);
   if (friends[3]) sendFriendToStreet(friends[3], 1);
+  applyFormationTargets('roam', true);
 
   return {
     group,

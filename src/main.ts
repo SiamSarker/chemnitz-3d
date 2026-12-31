@@ -354,7 +354,7 @@ function quickTravel(target: QuickTravelTarget): void {
     player.velocity.set(0, 0, 0);
     cameraController.setAngles(-1.57, 0.28, 10.6);
     hud.showToast('TU Chemnitz Campus', 'Feuer & Chill circle with Foyez, Jami, Mehedi, Sunny & Masud!', 3.2);
-  } else {
+  } else if (reunion.getFormation() === 'cafe') {
     player.position.set(-63.1, getCombinedGroundHeight(-63.1, -322.6), -322.6);
     player.yaw = Math.PI;
     player.group.rotation.y = Math.PI;
@@ -364,6 +364,17 @@ function quickTravel(target: QuickTravelTarget): void {
       'Theaterplatz Long Table',
       'Press [E] to sit beside Rajeet! North & South benches face each other • Aurpy snapping photos!',
       4.2
+    );
+  } else {
+    player.position.set(-62.0, getCombinedGroundHeight(-62.0, -333.5), -333.5);
+    player.yaw = 0;
+    player.group.rotation.y = 0;
+    player.velocity.set(0, 0, 0);
+    cameraController.setAngles(0.15, 0.24, 13.5);
+    hud.showToast(
+      'Theaterplatz Reunion',
+      'Everyone is mingling around the fountain! Walk up to join a group, or press [1] for Table & Photo!',
+      4.0
     );
   }
 }
