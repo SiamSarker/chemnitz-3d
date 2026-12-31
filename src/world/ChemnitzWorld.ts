@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AABB, CollectibleCup, NightGlowRef, WorldData } from '../types';
+import type { AABB, CollectibleCup, CollectibleKind, NightGlowRef, WorldData } from '../types';
 import { createCrosswalkTexture } from '../utils/textures';
 import {
   buildCampusZone,
@@ -414,16 +414,119 @@ function makeBackdropTerrainAndHills(): THREE.Group {
   return g;
 }
 
+function makeBrezelMesh(): THREE.Group {
+  const g = new THREE.Group();
+  const doughMat = stdMat(0x9a5520, 0.62, 0.04);
+  const saltMat = stdMat(0xf8fafc, 0.5, 0.05);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.075, 8, 16), doughMat);
+  ring.castShadow = true;
+  g.add(ring);
+
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.44, 7), doughMat);
+  armL.position.set(0, -0.02, 0.03);
+  armL.rotation.z = 0.72;
+  armL.castShadow = true;
+  const armR = armL.clone();
+  armR.rotation.z = -0.72;
+  g.add(armL, armR);
+
+  const saltGeo = new THREE.BoxGeometry(0.045, 0.045, 0.045);
+  for (const [sx, sy, sz] of [
+    [-0.18, 0.2, 0.07],
+    [0.14, 0.22, 0.07],
+    [0.0, 0.02, 0.09],
+    [-0.22, -0.14, 0.07],
+    [0.2, -0.12, 0.07],
+  ]) {
+    const s = new THREE.Mesh(saltGeo, saltMat);
+    s.position.set(sx, sy, sz);
+    g.add(s);
+  }
+  return g;
+}
+
+function makeDonerMesh(): THREE.Group {
+  const g = new THREE.Group();
+  const foilMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.28,
+    metalness: 0.72,
+    flatShading: true,
+  });
+  const breadMat = stdMat(0xc98a4a, 0.76, 0.02);
+  const meatMat = stdMat(0x6d3b22, 0.85, 0.02);
+  const lettuceMat = stdMat(0x4ade80, 0.8, 0.02);
+  const tomatoMat = stdMat(0xef4444, 0.7, 0.02);
+
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.11, 0.46, 9), foilMat);
+  wrap.position.y = -0.08;
+  wrap.castShadow = true;
+  g.add(wrap);
+
+  const bread = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.22, 9), breadMat);
+  bread.position.y = 0.2;
+  bread.castShadow = true;
+  g.add(bread);
+
+  const meat = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), meatMat);
+  meat.position.set(-0.04, 0.34, 0.02);
+  g.add(meat);
+
+  const lettuce = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), lettuceMat);
+  lettuce.position.set(0.08, 0.36, 0.06);
+  g.add(lettuce);
+
+  const tomato = new THREE.Mesh(new THREE.SphereGeometry(0.065, 7, 6), tomatoMat);
+  tomato.position.set(0.02, 0.37, -0.09);
+  g.add(tomato);
+
+  g.rotation.z = -0.18;
+  return g;
+}
+
+function makeSingaraMesh(): THREE.Group {
+  const g = new THREE.Group();
+  const crustMat = stdMat(0xd99b26, 0.68, 0.03);
+  const seamMat = stdMat(0xa16207, 0.78, 0.02);
+
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.46, 3), crustMat);
+  body.castShadow = true;
+  body.rotation.y = 0.4;
+  g.add(body);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.08, 3), seamMat);
+  base.position.y = -0.22;
+  base.rotation.y = 0.4;
+  g.add(base);
+
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.05), seamMat);
+  ridge.position.set(0, -0.16, 0.14);
+  g.add(ridge);
+
+  g.rotation.z = 0.15;
+  return g;
+}
+
 function buildCollectibles(): CollectibleCup[] {
-  const spots: { id: string; x: number; z: number }[] = [
-    { id: 'cup-1-courtyard', x: -9.8, z: -8.5 },
-    { id: 'cup-2-aldi', x: 9.1, z: -36.5 },
-    { id: 'cup-3-kiosk-approach', x: 9.4, z: -78.0 },
-    { id: 'cup-4-crosswalk', x: 0.0, z: -135.0 },
-    { id: 'cup-5-nischel', x: -13.2, z: -205.0 },
-    { id: 'cup-6-roter-turm', x: 13.8, z: -228.0 },
-    { id: 'cup-7-mensa', x: -11.2, z: -296.0 },
-    { id: 'cup-8-campus', x: 0.0, z: -322.0 },
+  const spots: { id: string; x: number; z: number; kind: CollectibleKind; label: string }[] = [
+    // 8 Coffee Cups
+    { id: 'cup-1-courtyard', x: -9.8, z: -8.5, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-2-aldi', x: 9.1, z: -36.5, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-3-kiosk-approach', x: 9.4, z: -78.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-4-crosswalk', x: 0.0, z: -135.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-5-nischel', x: -13.2, z: -205.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-6-roter-turm', x: 13.8, z: -228.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-7-mensa', x: -11.2, z: -296.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-8-campus', x: 0.0, z: -322.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+
+    // 6 Street Food Collectibles (Laugenbrezel, Döner, Hot Singara)
+    { id: 'food-brezel-aldi', x: 11.4, z: -48.0, kind: 'brezel', label: 'ALDI Laugenbrezel' },
+    { id: 'food-brezel-theaterplatz', x: -54.5, z: -322.0, kind: 'brezel', label: 'Theaterplatz Pretzel' },
+    { id: 'food-doner-kiosk', x: 11.5, z: -98.0, kind: 'doner', label: 'Chemnitz Döner' },
+    { id: 'food-doner-tram', x: -11.4, z: -178.0, kind: 'doner', label: 'Zentrum Döner' },
+    { id: 'food-singara-squad', x: 16.5, z: -326.0, kind: 'singara', label: 'Hot Singara' },
+    { id: 'food-singara-plaza', x: -66.5, z: -332.0, kind: 'singara', label: 'Reunion Singara' },
   ];
 
   const haloMat = new THREE.MeshBasicMaterial({
@@ -433,18 +536,33 @@ function buildCollectibles(): CollectibleCup[] {
     side: THREE.DoubleSide,
   });
 
-  return spots.map(({ id, x, z }) => {
-    const baseY = getGroundHeight(x, z) + 1.18;
+  const foodHaloMat = new THREE.MeshBasicMaterial({
+    color: 0xfb923c,
+    transparent: true,
+    opacity: 0.58,
+    side: THREE.DoubleSide,
+  });
+
+  return spots.map(({ id, x, z, kind, label }) => {
+    const baseY = getGroundHeight(x, z) + (kind === 'coffee' ? 1.18 : 1.15);
     const holder = new THREE.Group();
     holder.position.set(x, baseY, z);
 
-    const cup = makeCoffeeCupMesh(1.12, false);
-    cup.rotation.z = 0.14;
-    holder.add(cup);
+    if (kind === 'coffee') {
+      const cup = makeCoffeeCupMesh(1.12, false);
+      cup.rotation.z = 0.14;
+      holder.add(cup);
+    } else if (kind === 'brezel') {
+      holder.add(makeBrezelMesh());
+    } else if (kind === 'doner') {
+      holder.add(makeDonerMesh());
+    } else {
+      holder.add(makeSingaraMesh());
+    }
 
     const halo = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.56, 18),
-      haloMat
+      kind === 'coffee' ? haloMat : foodHaloMat
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.y = -0.58;
@@ -456,6 +574,8 @@ function buildCollectibles(): CollectibleCup[] {
       position: new THREE.Vector3(x, baseY, z),
       collected: false,
       baseY,
+      kind,
+      label,
     };
   });
 }

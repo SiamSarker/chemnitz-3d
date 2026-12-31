@@ -497,6 +497,18 @@ body,
   line-height: 1;
 }
 
+.hud-food-pill {
+  color: #fed7aa;
+  border-color: rgba(251, 146, 60, 0.36);
+}
+
+/* Pure Chill Free-Roam HUD (no Lecture Rush checklist, timer, or checkpoint compass) */
+.hud-ingame.freeroam-mode .hud-objectives,
+.hud-ingame.freeroam-mode .hud-timer-pill,
+.hud-ingame.freeroam-mode .hud-compass-pill {
+  display: none !important;
+}
+
 /* Caffeine Boost Bar */
 .hud-boost-wrap {
   display: flex;

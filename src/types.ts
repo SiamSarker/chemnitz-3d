@@ -21,12 +21,16 @@ export interface NightGlowRef {
   dayEmissive?: number;
 }
 
+export type CollectibleKind = 'coffee' | 'brezel' | 'doner' | 'singara';
+
 export interface CollectibleCup {
   id: string;
   mesh: THREE.Object3D;
   position: THREE.Vector3;
   collected: boolean;
   baseY: number;
+  kind?: CollectibleKind;
+  label?: string;
 }
 
 export interface Interactable {
@@ -73,6 +77,8 @@ export interface QuestSnapshot {
   checkpoints: { kiosk: boolean; tram: boolean; campus: boolean };
   coffeeCollected: number;
   coffeeTotal: number;
+  foodCollected: number;
+  foodTotal: number;
   boostRemaining: number;
   boostDuration: number;
   nextTarget: CheckpointTarget;

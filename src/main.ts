@@ -116,7 +116,12 @@ let aldiBrezelClaimed = false;
 let nischelSelfieClaimed = false;
 let mailIndex = 0;
 let aldiTipIndex = 0;
+let kioskSnackIndex = 0;
 let mensaMenuIndex = 0;
+let hallBoardIndex = 0;
+let tramTimeIndex = 0;
+let bibNoteIndex = 0;
+let wishIndex = 0;
 let sittingInCircle = false;
 let photoMode = false;
 const benchStandPos = new THREE.Vector3();
@@ -139,13 +144,40 @@ const HOME_MAIL_NOTES = [
 ];
 const ALDI_ANGBEOTE = [
   'Fresh Laugenbrezel (€0.49) & Apfelschorle — classic student fuel!',
-  'Knoppers & Nussknacker stocked at the checkout.',
-  'Weekly special: Winter gloves for chilly Chemnitz mornings!',
+  'Nutella & Creamy Peanut Butter — unbeatable toast combo!',
+  'Knoppers & Nussknacker stocked right at the checkout.',
+  'Weekly special: cozy winter gloves for chilly Chemnitz mornings!',
+];
+const KIOSK_SNACKS = [
+  { title: 'Kiosk • Döner', msg: 'Warm Döner mit Alles & ein bisschen Scharf — energy restored!' },
+  { title: 'Kiosk • Espresso', msg: 'Double Espresso — classic Chemnitz pick-me-up!' },
+  { title: 'Kiosk • Hot Cha', msg: 'Steaming spiced tea for crisp golden-hour walks.' },
+  { title: 'Kiosk • Baklava', msg: 'Flaky pistachio sweetness straight from the counter!' },
 ];
 const MENSA_MENUS = [
   'Today: Sächsische Kartoffelsuppe (€2.40) • Vegan Curry Bowl (€3.20)',
   'Dessert: Quarkkäulchen with applesauce (€1.50)!',
   'Coffee bar open — Espresso €1.10 with TUC student card.',
+];
+const HALL_BOARD_NOTES = [
+  'WS 26/27: DaF A1 • Image Understanding • APAS • HW/SW-Codesign I • SSE',
+  'Tip: Grab coffee at Mensa before those 3-hour afternoon lectures!',
+  'Campus highlight: Feuer & Chill grove east, Theaterplatz reunion west.',
+];
+const TRAM_TIMETABLE_NOTES = [
+  'Line C11 → TU Chemnitz: every 5–10 min • Next departure in 2 min!',
+  'Deutschlandsemesterticket valid across Chemnitz trams & regional trains.',
+  'Press [E] when the yellow-blue C11 stops to ride straight up to campus!',
+];
+const BIB_NOTES = [
+  'Universitätsbibliothek: cozy quiet desks, strong Wi-Fi & warm lighting.',
+  'Favorite evening break: step outside to Theaterplatz for fresh air!',
+  'Reminder: save your slides offline before exam week kicks off!',
+];
+const FOUNTAIN_WISHES = [
+  'Coin tossed! Wishing for warm reunions with the whole Bangladesh, USA & Chemnitz crew!',
+  'Plink! May exams go smoothly and flights bring everyone together again!',
+  'Splash! Here’s to good health, cozy winters, and zero missed trams!',
 ];
 const BENCHES = [
   { id: 'bench-home', name: 'Courtyard Bench', pos: new THREE.Vector3(-12.6, 0.16, 9.2), seatYaw: -Math.PI / 2, seatOffset: new THREE.Vector3(0.14, 0, 0), standOffset: new THREE.Vector3(1.15, 0, 0) },
@@ -155,9 +187,12 @@ const BENCHES = [
 ];
 const MAILBOX_POS = new THREE.Vector3(-14.1, 0.16, 1.1);
 const ALDI_DOOR_POS = new THREE.Vector3(12.2, 0.16, -42);
+const TRAM_TIMETABLE_POS = new THREE.Vector3(-11.2, 0.16, -175.0);
 const NISCHEL_SELFIE_POS = new THREE.Vector3(-15.5, 0.16, -205);
 const ROTER_TURM_PLAQUE_POS = new THREE.Vector3(15.2, 0.16, -228);
 const MENSA_MENU_POS = new THREE.Vector3(-13.0, 0.16, -305);
+const BIB_BOARD_POS = new THREE.Vector3(12.5, 0.16, -305.0);
+const FOUNTAIN_TOSS_POS = new THREE.Vector3(-62.0, 0.16, -327.0);
 
 function handleCompleteKiosk(): void {
   if (lastKioskDone) return;
@@ -217,7 +252,12 @@ function resetWorldForPlay(mode: 'RUSH' | 'FREEROAM'): void {
   nischelSelfieClaimed = false;
   mailIndex = 0;
   aldiTipIndex = 0;
+  kioskSnackIndex = 0;
   mensaMenuIndex = 0;
+  hallBoardIndex = 0;
+  tramTimeIndex = 0;
+  bibNoteIndex = 0;
+  wishIndex = 0;
   jumpQueued = false;
 
   if (mode === 'RUSH') {
@@ -225,8 +265,12 @@ function resetWorldForPlay(mode: 'RUSH' | 'FREEROAM'): void {
     hud.showToast('Lecture Rush!', 'Leave Dr.-Salvador-Allende-Str. 4 — reach TU Chemnitz!', 3.4);
   } else {
     quest.startFreeRoam();
-    hud.showToast('Free-Roam Mode', 'Explore Chemnitz at your own pace!', 3.0);
+    hud.showToast('Free-Roam Mode', 'Explore Chemnitz, collect coffee & street food, meet your friends!', 3.2);
   }
+}
+
+function restartCurrentMode(): void {
+  resetWorldForPlay(quest.getState() === 'RUSH' ? 'RUSH' : 'FREEROAM');
 }
 
 function cycleLighting(): void {
@@ -407,7 +451,7 @@ function snapPngPhoto(): void {
 const hud = new HUD(hudEl, {
   onStartRush: () => resetWorldForPlay('RUSH'),
   onStartFreeRoam: () => resetWorldForPlay('FREEROAM'),
-  onRestart: () => resetWorldForPlay('RUSH'),
+  onRestart: restartCurrentMode,
   onCycleTime: cycleLighting,
   onToggleBike: toggleBikeAction,
   onToggleGlasses: toggleGlassesAction,
@@ -498,7 +542,7 @@ function onKeyDown(e: KeyboardEvent): void {
   } else if (code === 'KeyC' && (state === 'RUSH' || state === 'FREEROAM')) {
     cameraController.recenter(player.yaw);
   } else if (code === 'KeyR' && state !== 'TITLE') {
-    resetWorldForPlay('RUSH');
+    restartCurrentMode();
   } else if (code === 'KeyE' && (state === 'RUSH' || state === 'FREEROAM')) {
     if (activeInteractable && activeInteractable.active) {
       activeInteractable.onInteract();
@@ -578,7 +622,7 @@ function computeActiveInteractable(): Interactable | null {
           streetLife.getTramPassengerPos(tempPassengerPos);
           player.setRidingTram(true, tempPassengerPos);
           cameraController.setMode('TRAM');
-          if (!lastTramDone) {
+          if (state === 'RUSH' && !lastTramDone) {
             handleCompleteTram();
           } else {
             hud.showToast('CVAG Tram C11', 'Riding toward TU Chemnitz! Press [E] to exit.', 2.6);
@@ -594,8 +638,8 @@ function computeActiveInteractable(): Interactable | null {
     };
   }
 
-  // 2. Kiosk Checkpoint if nearby and not yet completed
-  if (!lastKioskDone) {
+  // 2. Kiosk interaction (Rush checkpoint vs chill repeatable Free-Roam Döner & Espresso)
+  if (state === 'RUSH' && !lastKioskDone) {
     const dx = player.position.x - world.kioskPos.x;
     const dz = player.position.z - world.kioskPos.z;
     if (dx * dx + dz * dz <= 5.2 * 5.2) {
@@ -610,8 +654,8 @@ function computeActiveInteractable(): Interactable | null {
     }
   }
 
-  // 3. Campus Goal if close
-  if (!lastCampusDone) {
+  // 3. Campus Lecture Hall (Rush finish vs Free-Roam notice board)
+  if (state === 'RUSH' && !lastCampusDone) {
     const dx = player.position.x - world.campusGoalPos.x;
     const dz = player.position.z - world.campusGoalPos.z;
     if (dx * dx + dz * dz <= 6.2 * 6.2) {
@@ -666,16 +710,54 @@ function computeActiveInteractable(): Interactable | null {
     },
   });
 
+  // Free-Roam repeatable Kiosk treats
+  if (state === 'FREEROAM') {
+    consider({
+      id: 'kiosk-freeroam',
+      label: 'Order Döner & Espresso',
+      position: world.kioskPos,
+      radius: 5.2,
+      active: true,
+      onInteract: () => {
+        const snack = KIOSK_SNACKS[kioskSnackIndex % KIOSK_SNACKS.length];
+        kioskSnackIndex += 1;
+        sound.playPickup();
+        quest.addBonusTime(0, 4);
+        particles.emitBurst(world.kioskPos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xf59e0b, 14, 5.2);
+        hud.showToast(snack.title, snack.msg, 3.2);
+      },
+    });
+
+    consider({
+      id: 'hall-board',
+      label: 'Check Lecture Hall Board',
+      position: world.campusGoalPos,
+      radius: 6.2,
+      active: true,
+      onInteract: () => {
+        const note = HALL_BOARD_NOTES[hallBoardIndex % HALL_BOARD_NOTES.length];
+        hallBoardIndex += 1;
+        sound.playPickup();
+        hud.showToast('Hörsaalgebäude • TU Chemnitz', note, 3.6);
+      },
+    });
+  }
+
   // ALDI shop door
   consider({
     id: 'aldi-door',
-    label: aldiBrezelClaimed ? 'Browse ALDI Angebote' : 'Grab ALDI Brezel (+5s & Pep)',
+    label:
+      state === 'RUSH'
+        ? aldiBrezelClaimed
+          ? 'Browse ALDI Angebote'
+          : 'Grab ALDI Brezel (+5s & Pep)'
+        : 'Grab ALDI Brezel & Snacks',
     position: ALDI_DOOR_POS,
     radius: 5.0,
     active: true,
     onInteract: () => {
       sound.playPickup();
-      if (!aldiBrezelClaimed) {
+      if (state === 'RUSH' && !aldiBrezelClaimed) {
         aldiBrezelClaimed = true;
         quest.addBonusTime(5, 4);
         particles.emitBurst(ALDI_DOOR_POS.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x40c4ff, 16, 5.2);
@@ -683,17 +765,35 @@ function computeActiveInteractable(): Interactable | null {
       } else {
         const tip = ALDI_ANGBEOTE[aldiTipIndex % ALDI_ANGBEOTE.length];
         aldiTipIndex += 1;
-        hud.showToast('ALDI Angebote', tip, 3.0);
+        quest.addBonusTime(0, 4);
+        particles.emitBurst(ALDI_DOOR_POS.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x40c4ff, 12, 4.6);
+        hud.showToast('ALDI Chemnitz Kappel', tip, 3.2);
       }
+    },
+  });
+
+  // CVAG C11 Tram Timetable
+  consider({
+    id: 'tram-timetable',
+    label: 'Check CVAG C11 Timetable',
+    position: TRAM_TIMETABLE_POS,
+    radius: 3.8,
+    active: true,
+    onInteract: () => {
+      const note = TRAM_TIMETABLE_NOTES[tramTimeIndex % TRAM_TIMETABLE_NOTES.length];
+      tramTimeIndex += 1;
+      sound.playPickup();
+      hud.showToast('CVAG • Haltestelle Zentrum', note, 3.4);
     },
   });
 
   // Karl-Marx-Monument Selfie
   consider({
     id: 'nischel-selfie',
-    label: nischelSelfieClaimed
-      ? 'Take Selfie at Karl-Marx-Monument'
-      : 'Take Selfie at Karl-Marx-Monument (+5s)',
+    label:
+      state === 'RUSH' && !nischelSelfieClaimed
+        ? 'Take Selfie at Karl-Marx-Monument (+5s)'
+        : 'Take Selfie at Karl-Marx-Monument',
     position: NISCHEL_SELFIE_POS,
     radius: 5.5,
     active: true,
@@ -701,7 +801,7 @@ function computeActiveInteractable(): Interactable | null {
       sound.playCameraShutter();
       hud.triggerCameraFlash();
       particles.emitBurst(NISCHEL_SELFIE_POS.clone().add(new THREE.Vector3(-1.2, 2.0, 0)), 0xfef08a, 14, 5.5);
-      if (!nischelSelfieClaimed) {
+      if (state === 'RUSH' && !nischelSelfieClaimed) {
         nischelSelfieClaimed = true;
         quest.addBonusTime(5, 0);
         hud.showToast('Klick! Der Nischel', 'Iconic Chemnitz selfie saved! +5s bonus!', 3.4);
@@ -724,10 +824,10 @@ function computeActiveInteractable(): Interactable | null {
     },
   });
 
-  // Mensa Menu
+  // Mensa Meal
   consider({
     id: 'mensa-menu',
-    label: "Check Today's Mensa Menu",
+    label: 'Grab Mensa Meal',
     position: MENSA_MENU_POS,
     radius: 5.5,
     active: true,
@@ -735,7 +835,41 @@ function computeActiveInteractable(): Interactable | null {
       const menu = MENSA_MENUS[mensaMenuIndex % MENSA_MENUS.length];
       mensaMenuIndex += 1;
       sound.playPickup();
+      quest.addBonusTime(0, 4);
+      particles.emitBurst(MENSA_MENU_POS.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xfbbf24, 12, 4.6);
       hud.showToast('Mensa • TU Chemnitz', menu, 3.6);
+    },
+  });
+
+  // TU Chemnitz Library Notice Board
+  consider({
+    id: 'bib-board',
+    label: 'Check Library Notice Board',
+    position: BIB_BOARD_POS,
+    radius: 4.8,
+    active: true,
+    onInteract: () => {
+      const note = BIB_NOTES[bibNoteIndex % BIB_NOTES.length];
+      bibNoteIndex += 1;
+      sound.playPickup();
+      hud.showToast('Universitätsbibliothek', note, 3.4);
+    },
+  });
+
+  // Theaterplatz Fountain Coin Toss
+  consider({
+    id: 'fountain-toss',
+    label: 'Toss Coin in Fountain',
+    position: FOUNTAIN_TOSS_POS,
+    radius: 4.2,
+    active: true,
+    onInteract: () => {
+      const wish = FOUNTAIN_WISHES[wishIndex % FOUNTAIN_WISHES.length];
+      wishIndex += 1;
+      sound.playCheersClink();
+      particles.emitBurst(FOUNTAIN_TOSS_POS.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x38bdf8, 16, 4.8);
+      particles.emitBurst(FOUNTAIN_TOSS_POS.clone().add(new THREE.Vector3(0, 1.6, 0)), 0xfef08a, 10, 3.6);
+      hud.showToast('Theaterplatz Fountain', wish, 3.6);
     },
   });
 
@@ -923,9 +1057,13 @@ function animate(now: number): void {
     }
   });
 
-  // Proximity checkpoint & collectible checks during active play
+  const coffeeTotal = world.collectibles.filter((c) => !c.kind || c.kind === 'coffee').length;
+  const foodTotal = world.collectibles.filter((c) => c.kind && c.kind !== 'coffee').length;
+  const isRush = quest.getState() === 'RUSH';
+
+  // Proximity collectibles & Rush-only checkpoints during active play
   if (quest.getState() === 'RUSH' || quest.getState() === 'FREEROAM') {
-    // Collectible coffee cups
+    // Collectible coffee cups & street food (Laugenbrezel, Döner, Hot Singara)
     for (const cup of world.collectibles) {
       if (cup.collected) continue;
       const dx = player.position.x - cup.position.x;
@@ -933,38 +1071,74 @@ function animate(now: number): void {
       if (dx * dx + dz * dz <= 1.85 * 1.85) {
         cup.collected = true;
         cup.mesh.visible = false;
-        quest.collectCoffee();
         sound.playPickup();
         tempCupBurstPos.copy(cup.position).add(new THREE.Vector3(0, 0.5, 0));
-        particles.emitBurst(tempCupBurstPos, 0xfbbf24, 14, 5.2);
-        hud.showToast('Coffee Cup!', `Collected ${quest.getSnapshot(player.position, cameraController.getYaw(), world.kioskPos, world.tramStopPos, world.campusGoalPos, world.collectibles.length).coffeeCollected}/${world.collectibles.length}`, 1.8);
+        const kind = cup.kind ?? 'coffee';
+        particles.emitBurst(tempCupBurstPos, kind === 'coffee' ? 0xfbbf24 : 0xfb923c, 14, 5.2);
+        if (kind === 'coffee') {
+          quest.collectCoffee();
+          const snap = quest.getSnapshot(
+            player.position,
+            cameraController.getYaw(),
+            world.kioskPos,
+            world.tramStopPos,
+            world.campusGoalPos,
+            coffeeTotal,
+            foodTotal
+          );
+          hud.showToast('Coffee Cup!', `Collected ${snap.coffeeCollected}/${coffeeTotal}`, 1.8);
+        } else {
+          quest.collectFood();
+          const snap = quest.getSnapshot(
+            player.position,
+            cameraController.getYaw(),
+            world.kioskPos,
+            world.tramStopPos,
+            world.campusGoalPos,
+            coffeeTotal,
+            foodTotal
+          );
+          const flavor =
+            kind === 'brezel'
+              ? 'Warm pretzel crunch — cozy boost!'
+              : kind === 'doner'
+                ? 'Fresh Chemnitz Döner — instant energy!'
+                : 'Crispy hot Singara — Bangladesh campus vibes!';
+          hud.showToast(
+            cup.label ?? 'Street Food!',
+            `${flavor} (${snap.foodCollected}/${foodTotal})`,
+            2.4
+          );
+        }
       }
     }
 
-    // Auto-trigger checkpoints on close pass
-    if (!lastKioskDone) {
-      const dx = player.position.x - world.kioskPos.x;
-      const dz = player.position.z - world.kioskPos.z;
-      if (dx * dx + dz * dz <= 3.1 * 3.1) {
-        handleCompleteKiosk();
+    // Auto-trigger Rush checkpoints strictly in Lecture Rush mode!
+    if (isRush) {
+      if (!lastKioskDone) {
+        const dx = player.position.x - world.kioskPos.x;
+        const dz = player.position.z - world.kioskPos.z;
+        if (dx * dx + dz * dz <= 3.1 * 3.1) {
+          handleCompleteKiosk();
+        }
       }
-    }
-    if (!lastTramDone) {
-      const dx = player.position.x - world.tramStopPos.x;
-      const dz = player.position.z - world.tramStopPos.z;
-      if (dx * dx + dz * dz <= 3.8 * 3.8) {
-        handleCompleteTram();
+      if (!lastTramDone) {
+        const dx = player.position.x - world.tramStopPos.x;
+        const dz = player.position.z - world.tramStopPos.z;
+        if (dx * dx + dz * dz <= 3.8 * 3.8) {
+          handleCompleteTram();
+        }
       }
-    }
-    if (!lastCampusDone && !player.ridingTram) {
-      const dx = player.position.x - world.campusGoalPos.x;
-      const dz = player.position.z - world.campusGoalPos.z;
-      if (dx * dx + dz * dz <= 4.4 * 4.4) {
-        handleCompleteCampus();
+      if (!lastCampusDone && !player.ridingTram) {
+        const dx = player.position.x - world.campusGoalPos.x;
+        const dz = player.position.z - world.campusGoalPos.z;
+        if (dx * dx + dz * dz <= 4.4 * 4.4) {
+          handleCompleteCampus();
+        }
       }
     }
 
-    // Caffeine boost golden trail particles
+    // Caffeine / street-food boost golden trail particles
     if (quest.getBoostMultiplier() > 1.01) {
       trailAccum += dt;
       if (trailAccum >= 0.055) {
@@ -977,9 +1151,10 @@ function animate(now: number): void {
     }
   }
 
-  // Highlight active world rings nicely
-  world.kioskRing.visible = !lastKioskDone;
-  world.tramRing.visible = !lastTramDone;
+  // Highlight Rush rings & goal portal strictly in Lecture Rush mode
+  world.kioskRing.visible = isRush && !lastKioskDone;
+  world.tramRing.visible = isRush && !lastTramDone;
+  world.goalPortal.visible = isRush;
 
   // Update contextual interactable
   activeInteractable = computeActiveInteractable();
@@ -997,7 +1172,8 @@ function animate(now: number): void {
     world.kioskPos,
     world.tramStopPos,
     world.campusGoalPos,
-    world.collectibles.length
+    coffeeTotal,
+    foodTotal
   );
   const distToHangout = Math.hypot(
     player.position.x - hangout.center.x,

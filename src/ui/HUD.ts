@@ -83,6 +83,7 @@ export class HUD {
   private timerPill!: HTMLElement;
   private timerText!: HTMLElement;
   private coffeeText!: HTMLElement;
+  private foodText!: HTMLElement;
   private boostWrap!: HTMLElement;
   private boostFill!: HTMLElement;
   private compassArrow!: SVGElement;
@@ -219,6 +220,10 @@ export class HUD {
             <div class="hud-panel hud-coffee-pill">
               <span class="coffee-icon" aria-hidden="true">☕</span>
               <span class="coffee-value" data-el="coffee-text">0/8</span>
+            </div>
+            <div class="hud-panel hud-coffee-pill hud-food-pill">
+              <span class="coffee-icon" aria-hidden="true">🥨</span>
+              <span class="coffee-value" data-el="food-text">0/6</span>
             </div>
           </div>
 
@@ -453,6 +458,7 @@ export class HUD {
     this.timerPill = q('[data-el="timer-pill"]');
     this.timerText = q('[data-el="timer-text"]');
     this.coffeeText = q('[data-el="coffee-text"]');
+    this.foodText = q('[data-el="food-text"]');
     this.boostWrap = q('[data-el="boost-wrap"]');
     this.boostFill = q('[data-el="boost-fill"]');
     this.compassArrow = this.root.querySelector('[data-el="compass-arrow"]') as SVGElement;
@@ -702,8 +708,13 @@ export class HUD {
     this.checkTram.classList.toggle('done', snapshot.checkpoints.tram);
     this.checkCampus.classList.toggle('done', snapshot.checkpoints.campus);
 
+    // Mode toggle for clean Free-Roam HUD (hides Rush checklist, timer & compass)
+    const isFreeRoam = snapshot.state === 'FREEROAM';
+    this.gameHud.classList.toggle('freeroam-mode', isFreeRoam);
+    this.btnRestart.title = isFreeRoam ? 'Reset Free-Roam (R)' : 'Restart Rush (R)';
+
     // Timer
-    if (snapshot.state === 'FREEROAM') {
+    if (isFreeRoam) {
       this.timerText.textContent = 'FREE-ROAM';
       this.timerPill.classList.remove('warn', 'danger');
       this.timerPill.classList.add('freeroam');
@@ -714,8 +725,9 @@ export class HUD {
       this.timerPill.classList.toggle('danger', snapshot.timeRemaining < 15);
     }
 
-    // Coffee counter
+    // Coffee & street food counters
     this.coffeeText.textContent = `${snapshot.coffeeCollected}/${snapshot.coffeeTotal}`;
+    this.foodText.textContent = `${snapshot.foodCollected}/${snapshot.foodTotal}`;
 
     // Boost bar
     const boostActive = snapshot.boostRemaining > 0;

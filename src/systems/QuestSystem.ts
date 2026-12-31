@@ -18,6 +18,7 @@ export class QuestSystem {
   private elapsedRushTime: number = 0;
   private checkpoints = { kiosk: false, tram: false, campus: false };
   private coffeeCollected = 0;
+  private foodCollected = 0;
   private boostRemaining = 0;
 
   public startRush(): void {
@@ -26,6 +27,7 @@ export class QuestSystem {
     this.elapsedRushTime = 0;
     this.checkpoints = { kiosk: false, tram: false, campus: false };
     this.coffeeCollected = 0;
+    this.foodCollected = 0;
     this.boostRemaining = 0;
   }
 
@@ -33,6 +35,7 @@ export class QuestSystem {
     if (this.state === 'TITLE') {
       this.checkpoints = { kiosk: false, tram: false, campus: false };
       this.coffeeCollected = 0;
+      this.foodCollected = 0;
       this.elapsedRushTime = 0;
       this.timeRemaining = RUSH_DURATION;
     }
@@ -46,6 +49,7 @@ export class QuestSystem {
     this.elapsedRushTime = 0;
     this.checkpoints = { kiosk: false, tram: false, campus: false };
     this.coffeeCollected = 0;
+    this.foodCollected = 0;
     this.boostRemaining = 0;
   }
 
@@ -81,6 +85,11 @@ export class QuestSystem {
   public collectCoffee(): void {
     this.coffeeCollected += 1;
     this.boostRemaining = Math.min(BOOST_DURATION, Math.max(this.boostRemaining + 3.0, 5.0));
+  }
+
+  public collectFood(): void {
+    this.foodCollected += 1;
+    this.boostRemaining = Math.min(BOOST_DURATION, Math.max(this.boostRemaining + 3.5, 5.5));
   }
 
   public addBonusTime(seconds: number, boostSeconds = 0): void {
@@ -157,7 +166,8 @@ export class QuestSystem {
     kioskPos: THREE.Vector3,
     tramStopPos: THREE.Vector3,
     campusGoalPos: THREE.Vector3,
-    coffeeTotal: number
+    coffeeTotal: number,
+    foodTotal = 0
   ): QuestSnapshot {
     let nextTarget: CheckpointTarget;
     if (!this.checkpoints.kiosk) {
@@ -192,6 +202,8 @@ export class QuestSystem {
       checkpoints: { ...this.checkpoints },
       coffeeCollected: this.coffeeCollected,
       coffeeTotal,
+      foodCollected: this.foodCollected,
+      foodTotal,
       boostRemaining: this.boostRemaining,
       boostDuration: BOOST_DURATION,
       nextTarget,
