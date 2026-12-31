@@ -525,7 +525,7 @@ function buildCollectibles(): CollectibleCup[] {
     { id: 'cup-5-nischel', x: -13.2, z: -205.0, kind: 'coffee', label: 'Chemnitz Coffee' },
     { id: 'cup-6-roter-turm', x: 13.8, z: -228.0, kind: 'coffee', label: 'Chemnitz Coffee' },
     { id: 'cup-7-mensa', x: -11.2, z: -296.0, kind: 'coffee', label: 'Chemnitz Coffee' },
-    { id: 'cup-8-campus', x: 0.0, z: -322.0, kind: 'coffee', label: 'Chemnitz Coffee' },
+    { id: 'cup-8-campus', x: 0.0, z: -310.0, kind: 'coffee', label: 'Chemnitz Coffee' },
 
     // 6 Street Food Collectibles (Laugenbrezel, Döner, Hot Singara)
     { id: 'food-brezel-aldi', x: 8.4, z: -44.2, kind: 'brezel', label: 'ALDI Laugenbrezel' },

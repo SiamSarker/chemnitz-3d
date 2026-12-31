@@ -2254,24 +2254,57 @@ export function buildCampusZone(): CampusZoneResult {
     group.add(strip);
   }
 
-  // Circular inlaid medallion centered at (0, -322) directly beneath cup-8-campus
-  const medallionOuter = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.35, 24), tealInlayMat);
+  // Rich TU Chemnitz Campus Centerpiece at (0, -322): dark granite rings + water basin + emblem spire
+  const graniteMat = stdMat(0x2b333d, 0.86, 0.08);
+  const goldMat = stdMat(0xf5b700, 0.45, 0.45);
+  const medallionOuter = new THREE.Mesh(new THREE.RingGeometry(2.8, 3.65, 28), graniteMat);
   medallionOuter.rotation.x = -Math.PI / 2;
   medallionOuter.position.set(0, SIDEWALK_Y + 0.018, -322);
   medallionOuter.receiveShadow = true;
   group.add(medallionOuter);
 
-  const medallionInner = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), pathWarmMat);
+  const medallionInner = new THREE.Mesh(new THREE.CircleGeometry(2.8, 28), tealInlayMat);
   medallionInner.rotation.x = -Math.PI / 2;
   medallionInner.position.set(0, SIDEWALK_Y + 0.015, -322);
   medallionInner.receiveShadow = true;
   group.add(medallionInner);
 
-  const medallionAccent = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.35, 16), stdMat(0xf5b700, 0.82, 0.06));
+  const medallionAccent = new THREE.Mesh(new THREE.RingGeometry(1.95, 2.22, 24), goldMat);
   medallionAccent.rotation.x = -Math.PI / 2;
   medallionAccent.position.set(0, SIDEWALK_Y + 0.02, -322);
   medallionAccent.receiveShadow = true;
   group.add(medallionAccent);
+
+  const centerMonument = new THREE.Group();
+  centerMonument.position.set(0, SIDEWALK_Y, -322);
+  const basinRim = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.78, 0.56, 16), graniteMat);
+  basinRim.position.y = 0.28;
+  basinRim.castShadow = true;
+  basinRim.receiveShadow = true;
+  centerMonument.add(basinRim);
+  const basinWater = new THREE.Mesh(
+    new THREE.CircleGeometry(1.4, 16),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5a5, roughness: 0.2, metalness: 0.35 })
+  );
+  basinWater.rotation.x = -Math.PI / 2;
+  basinWater.position.y = 0.57;
+  centerMonument.add(basinWater);
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.9, 8), stdMat(0x7c5a2b, 0.5, 0.4));
+  plinth.position.y = 0.85;
+  plinth.castShadow = true;
+  centerMonument.add(plinth);
+  const spireGlow = makeGlowMat(nightGlows, 0x5eead4, 0x2dd4bf, 1.8, 0.28, 0.2);
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), spireGlow);
+  crystal.position.y = 1.82;
+  crystal.scale.set(0.85, 1.45, 0.85);
+  crystal.castShadow = true;
+  centerMonument.add(crystal);
+  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.055, 6, 16), goldMat);
+  haloRing.position.y = 1.82;
+  haloRing.rotation.x = Math.PI / 3;
+  centerMonument.add(haloRing);
+  group.add(centerMonument);
+  addCollider(colliders, 0, -322, 3.2, 3.2, 2.4);
 
   // Branching warm stone connector paths West (Theaterplatz) & East (Feuer & Chill Squad)
   const westPath = makeBox(20, 0.026, 3.2, pathWarmMat, false, true);
@@ -2281,10 +2314,10 @@ export function buildCampusZone(): CampusZoneResult {
   eastPath.position.set(10.6, SIDEWALK_Y + 0.013, -331);
   group.add(eastPath);
 
-  // 6) Multi-Blade Directional Wayfinding Signpost at (4.8, -314)
+  // 6) Multi-Blade Directional Wayfinding Signpost at (6.6, -314) — cleanly off the main walkway
   const postMat = stdMat(0x1f2937, 0.5, 0.55);
   const signpost = new THREE.Group();
-  signpost.position.set(4.8, SIDEWALK_Y, -314);
+  signpost.position.set(6.6, SIDEWALK_Y, -314);
   const mainPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.55, 8), postMat);
   mainPole.position.y = 1.775;
   mainPole.castShadow = true;
@@ -2330,7 +2363,7 @@ export function buildCampusZone(): CampusZoneResult {
   addBlade(1.56, -Math.PI / 2, ['↓ TRAM C11 • ZENTRUM'], '#1e3a8a', '#facc15', '#f5c518');
 
   group.add(signpost);
-  addCollider(colliders, 4.8, -314, 0.45, 0.45, 3.4);
+  addCollider(colliders, 6.6, -314, 0.45, 0.45, 3.4);
 
   // 7) Illuminated Campus Directory / Guide Board at (-6.8, -281)
   const guide = new THREE.Group();
