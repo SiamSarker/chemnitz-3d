@@ -1740,40 +1740,42 @@ export function createTheaterplatzFriends(
   const assignGroupSlots = (grp: MingleGroup, snap: boolean) => {
     const n = grp.memberIndices.length;
     const twoPi = Math.PI * 2;
-    let slotAngles: number[];
-    let orderedMembers: number[];
-    let radius: number;
+    const baseRadius = n === 2 ? 1.05 : n === 3 ? 1.22 : 1.38;
+    const baseAngle = grp.id * 0.7;
 
-    if (grp.includingPlayer) {
-      // Open slot 0 at grp.playerAngle for Siam and expand comfortably!
-      const total = n + 1;
-      radius = n === 2 ? 1.2 : n === 3 ? 1.4 : 1.56;
-      slotAngles = [];
+    // Keep every member on their stable base slot (no re-sorting / circling!)
+    const baseAngles = grp.memberIndices.map((_, k) => baseAngle + (k / n) * twoPi);
+
+    // If Siam joins, only the SINGLE closest friend actually blocking Siam's entry side sidesteps!
+    let sidestepIndex = -1;
+    let sidestepDelta = 0;
+    if (grp.includingPlayer && n > 0) {
+      let bestAbs = Infinity;
       for (let k = 0; k < n; k++) {
-        slotAngles.push(grp.playerAngle + ((k + 1) / total) * twoPi);
+        const diff = wrapAngle(baseAngles[k] - grp.playerAngle);
+        const absDiff = Math.abs(diff);
+        if (absDiff < bestAbs) {
+          bestAbs = absDiff;
+          sidestepIndex = k;
+          sidestepDelta = diff;
+        }
       }
-      orderedMembers = grp.memberIndices.slice().sort((ia, ib) => {
-        const fa = friends[ia];
-        const fb = friends[ib];
-        const angA = ((Math.atan2(fa.pos.z - grp.center.z, fa.pos.x - grp.center.x) - grp.playerAngle) % twoPi + twoPi) % twoPi;
-        const angB = ((Math.atan2(fb.pos.z - grp.center.z, fb.pos.x - grp.center.x) - grp.playerAngle) % twoPi + twoPi) % twoPi;
-        return angA - angB;
-      });
-    } else {
-      radius = n === 2 ? 0.85 : n === 3 ? 1.1 : 1.3;
-      const baseAngle = grp.id * 0.7;
-      slotAngles = [];
-      for (let k = 0; k < n; k++) {
-        slotAngles.push(baseAngle + (k / n) * twoPi);
+      if (bestAbs > 1.15) {
+        sidestepIndex = -1;
       }
-      orderedMembers = grp.memberIndices;
     }
 
     for (let i = 0; i < n; i++) {
-      const idx = orderedMembers[i];
+      const idx = grp.memberIndices[i];
       const friend = friends[idx];
       if (!friend) continue;
-      const angle = slotAngles[i];
+      let angle = baseAngles[i];
+      let radius = baseRadius;
+      if (i === sidestepIndex) {
+        const pushSign = sidestepDelta >= 0 ? 1 : -1;
+        angle += pushSign * 0.58;
+        radius += 0.28;
+      }
       const rawX = grp.center.x + Math.cos(angle) * radius;
       const rawZ = grp.center.z + Math.sin(angle) * radius;
       const [sx, sz] = clampSlotOutsideObstacles(rawX, rawZ);
@@ -1781,7 +1783,7 @@ export function createTheaterplatzFriends(
       const faceCenterYaw = Math.atan2(-(grp.center.x - sx), -(grp.center.z - sz));
 
       friend.mingleGroupId = grp.id;
-      friend.chatPartnerIndex = orderedMembers[(i + 1) % n];
+      friend.chatPartnerIndex = grp.memberIndices[(i + 1) % n];
       friend.targetPos.set(sx, sy, sz);
       friend.targetYaw = faceCenterYaw;
       friend.anchorSeated = false;
@@ -2173,7 +2175,7 @@ export function createTheaterplatzFriends(
                 assignGroupSlots(other, false);
               }
             }
-            if (!grp.includingPlayer || Math.abs(wrapAngle(curAngle - grp.playerAngle)) > 0.35) {
+            if (!grp.includingPlayer) {
               grp.includingPlayer = true;
               grp.playerAngle = curAngle;
               assignGroupSlots(grp, false);
@@ -3116,7 +3118,7 @@ export function createTheaterplatzFriends(
           playerPos.z - grp.center.z
         );
 
-        // Open circle to make room for Siam when Siam walks up; close back up when Siam leaves
+        // Let the single friend blocking Siam's entry side step aside once; everyone else stays put!
         if (activeJoinGroup && grp.id === activeJoinGroup.id) {
           const curAngle = Math.atan2(
             playerPos.z - grp.center.z,
@@ -3134,9 +3136,6 @@ export function createTheaterplatzFriends(
                   Math.hypot(b.pos.x - playerPos.x, b.pos.z - playerPos.z)
               )[0];
             if (greeter) greeter.waveTimer = 1.5;
-          } else if (Math.abs(wrapAngle(curAngle - grp.playerAngle)) > 0.85) {
-            grp.playerAngle = curAngle;
-            assignGroupSlots(grp, false);
           }
         } else if (grp.includingPlayer && (!inPlaza || distToPlayer > 4.9 || activeJoinGroup !== null)) {
           grp.includingPlayer = false;
