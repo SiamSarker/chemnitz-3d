@@ -2406,46 +2406,6 @@ export function buildCampusZone(): CampusZoneResult {
   group.add(guide);
   addCollider(colliders, -6.8, -281, 2.4, 0.55, 2.6);
 
-  // Branch pointer signs toward Theaterplatz (West) & Feuer & Chill Squad (East)
-  const makeBranchSign = (
-    x: number,
-    z: number,
-    rotY: number,
-    label: string,
-    bg: string,
-    border: string
-  ) => {
-    const sg = new THREE.Group();
-    sg.position.set(x, SIDEWALK_Y, z);
-    sg.rotation.y = rotY;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.35, 7), postMat);
-    pole.position.y = 1.175;
-    pole.castShadow = true;
-    sg.add(pole);
-    const panel = makeBox(2.2, 0.52, 0.08, postMat);
-    panel.position.y = 2.12;
-    sg.add(panel);
-    const tex = createSignTexture([label], {
-      width: 560,
-      height: 118,
-      bg,
-      fg: '#fef3c7',
-      border,
-      fontSize: 34,
-    });
-    const f = makeSignMesh(tex, 2.08, 0.44, nightGlows, 0.78);
-    f.position.set(0, 2.12, 0.048);
-    sg.add(f);
-    const b = makeSignMesh(tex, 2.08, 0.44, nightGlows, 0.78);
-    b.position.set(0, 2.12, -0.048);
-    b.rotation.y = Math.PI;
-    sg.add(b);
-    group.add(sg);
-    addCollider(colliders, x, z, 0.45, 0.45, 2.6);
-  };
-  makeBranchSign(-10.8, -331, 0.5, '← THEATERPLATZ • 10 FRIENDS', '#0f3d47', '#2dd4bf');
-  makeBranchSign(10.6, -331, -0.5, 'FEUER & CHILL • SQUAD →', '#5c2408', '#f59e0b');
-
   // 8) Raised Planter Islands, Benches & Warm Globe Streetlamps
   const campusPlanters: [number, number, number][] = [
     [-7.8, -316, 0x6f9658],
