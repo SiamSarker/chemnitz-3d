@@ -951,6 +951,7 @@ export function buildHomeZone(): ZoneBuildResult {
   pylonFaceB.position.set(9.1, SIDEWALK_Y + 3.8, -29.8 - 0.14);
   pylonFaceB.rotation.y = Math.PI;
   group.add(pylonFaceB);
+  addCollider(colliders, 9.1, -29.8, 0.5, 0.5, 4.5);
 
   // West-side companion residential building opposite ALDI for visual balance
   const westCompanion = makePlattenbau(nightGlows, {

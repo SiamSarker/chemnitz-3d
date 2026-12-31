@@ -323,7 +323,7 @@ export function buildCampusHangout(): HangoutData {
   }
 
   // Firepit collider covering w=2.0, d=2.0 so players never walk inside the fire
-  addCollider(colliders, center.x, center.z, 2.0, 2.0, 1.5);
+  addCollider(colliders, center.x, center.z, 2.0, 2.0, 2.6);
 
   // Glowing ember bed registered in nightGlows
   const emberBedMat = makeGlowMat(

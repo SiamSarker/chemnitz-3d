@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import type {
+  AABB,
   Interactable,
   PlayerInput,
   QuickTravelTarget,
@@ -106,6 +107,7 @@ const tempFocusPos = new THREE.Vector3();
 const tempCupBurstPos = new THREE.Vector3();
 const tempBellPos = new THREE.Vector3();
 const tempGoalBurstPos = new THREE.Vector3();
+const frameColliders: AABB[] = [];
 
 let lastKioskDone = false;
 let lastTramDone = false;
@@ -1017,6 +1019,10 @@ function animate(now: number): void {
     hud.showToast('Time Up!', 'The lecture started — still gave it a great run!', 3.6);
   }
 
+  // Build combined static + dynamic vehicle/tram colliders for this frame
+  frameColliders.length = 0;
+  frameColliders.push(...world.colliders, ...streetLife.getDynamicColliders(!player.ridingTram));
+
   // Update player or sync passenger to tram
   if (player.ridingTram) {
     streetLife.getTramPassengerPos(tempPassengerPos);
@@ -1040,7 +1046,7 @@ function animate(now: number): void {
       dt,
       input,
       cameraController.getYaw(),
-      world.colliders,
+      frameColliders,
       getCombinedGroundHeight,
       quest.getBoostMultiplier(),
       elapsed
@@ -1049,11 +1055,19 @@ function animate(now: number): void {
 
   // Update world animations, street life, hangout grove, campus squad & Theaterplatz reunion
   world.update(dt, elapsed);
-  streetLife.update(dt, elapsed, player.position, player.velocity, (npcName, text) => {
-    if (quest.getState() !== 'TITLE') {
-      hud.showToast(npcName, text, 3.2);
+  streetLife.update(
+    dt,
+    elapsed,
+    player.position,
+    player.velocity,
+    frameColliders,
+    getCombinedGroundHeight,
+    (npcName, text) => {
+      if (quest.getState() !== 'TITLE') {
+        hud.showToast(npcName, text, 3.2);
+      }
     }
-  });
+  );
   hangout.update(dt, elapsed, lighting.isNight());
   squad.update(dt, elapsed, player.position, sittingInCircle, (speaker, text) => {
     if (quest.getState() !== 'TITLE') {

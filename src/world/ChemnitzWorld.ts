@@ -269,7 +269,7 @@ function makeStreetlamps(nightGlows: NightGlowRef[]): THREE.Group {
   return g;
 }
 
-function makeBoulevardTrees(): THREE.Group {
+function makeBoulevardTrees(colliders: AABB[]): THREE.Group {
   const g = new THREE.Group();
   // Curated positions avoiding signs, ALDI pylon/entrance, Kiosk patio, Haltestelle Zentrum, Nischel/Roter Turm
   const specs: [number, number, number, number, boolean][] = [
@@ -289,6 +289,13 @@ function makeBoulevardTrees(): THREE.Group {
 
   for (const [x, z, scale, variant, birch] of specs) {
     g.add(makeStylizedTree(x, SIDEWALK_Y, z, scale, variant, birch));
+    colliders.push({
+      minX: x - 0.35,
+      maxX: x + 0.35,
+      minZ: z - 0.35,
+      maxZ: z + 0.35,
+      maxY: 4.5,
+    });
   }
   return g;
 }
@@ -521,10 +528,10 @@ function buildCollectibles(): CollectibleCup[] {
     { id: 'cup-8-campus', x: 0.0, z: -322.0, kind: 'coffee', label: 'Chemnitz Coffee' },
 
     // 6 Street Food Collectibles (Laugenbrezel, Döner, Hot Singara)
-    { id: 'food-brezel-aldi', x: 11.4, z: -48.0, kind: 'brezel', label: 'ALDI Laugenbrezel' },
+    { id: 'food-brezel-aldi', x: 8.4, z: -44.2, kind: 'brezel', label: 'ALDI Laugenbrezel' },
     { id: 'food-brezel-theaterplatz', x: -54.5, z: -322.0, kind: 'brezel', label: 'Theaterplatz Pretzel' },
-    { id: 'food-doner-kiosk', x: 11.5, z: -98.0, kind: 'doner', label: 'Chemnitz Döner' },
-    { id: 'food-doner-tram', x: -11.4, z: -178.0, kind: 'doner', label: 'Zentrum Döner' },
+    { id: 'food-doner-kiosk', x: 8.9, z: -98.8, kind: 'doner', label: 'Chemnitz Döner' },
+    { id: 'food-doner-tram', x: -9.4, z: -178.5, kind: 'doner', label: 'Zentrum Döner' },
     { id: 'food-singara-squad', x: 16.5, z: -326.0, kind: 'singara', label: 'Hot Singara' },
     { id: 'food-singara-plaza', x: -66.5, z: -332.0, kind: 'singara', label: 'Reunion Singara' },
   ];
@@ -591,7 +598,7 @@ export function buildChemnitzWorld(): WorldData {
   group.add(makeSidewalksAndCurbs());
   group.add(makeTramway());
   group.add(makeStreetlamps(nightGlows));
-  group.add(makeBoulevardTrees());
+  group.add(makeBoulevardTrees(colliders));
 
   // 4 signature landmark zones
   const home = buildHomeZone();

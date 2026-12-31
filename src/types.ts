@@ -125,8 +125,11 @@ export interface StreetLifeAPI {
     elapsed: number,
     playerPos: THREE.Vector3,
     playerVel: THREE.Vector3,
+    colliders: AABB[],
+    getGroundHeight: (x: number, z: number) => number,
     onNpcSpeak: (name: string, text: string) => void
   ): void;
+  getDynamicColliders(includeTram: boolean): AABB[];
   scarePigeonsNear(pos: THREE.Vector3, radius: number): void;
   getTramInteractable(playerPos: THREE.Vector3, ridingTram: boolean): Interactable | null;
   getCrosswalkInteractable(playerPos: THREE.Vector3): Interactable | null;

@@ -1168,7 +1168,7 @@ function buildFountain(
   }
 
   group.add(f);
-  addCollider(colliders, FOUNTAIN_X, FOUNTAIN_Z, 4.4, 4.4, 1.3);
+  addCollider(colliders, FOUNTAIN_X, FOUNTAIN_Z, 4.4, 4.4, 2.6);
 
   const update = (elapsed: number) => {
     const rippleScale = 0.85 + ((elapsed * 0.65) % 1.0) * 0.95;
@@ -1455,7 +1455,7 @@ function buildLongDiningPavilion(
   pavilion.add(stretcher);
 
   // Single table collider ONLY (no bench colliders so sitting/standing is effortless)
-  addCollider(colliders, centerX, centerZ, tableLen, tableW + 0.05, 1.1);
+  addCollider(colliders, centerX, centerZ, tableLen, tableW + 0.05, 2.4);
 
   // 2) Matching Two-Sided Long Oak Benches (backless, facing each other!)
   const benchLen = 11.4;

@@ -174,9 +174,9 @@ interface StreetRoute {
 }
 
 const STREET_ROUTES: StreetRoute[] = [
-  { x: 10.4, minZ: -136, maxZ: -84, y: 0.16, label: 'Kiosk East sidewalk' },
-  { x: -10.6, minZ: -224, maxZ: -182, y: 0.16, label: 'Der Nischel West sidewalk' },
-  { x: 10.4, minZ: -260, maxZ: -212, y: 0.16, label: 'Roter Turm East sidewalk' },
+  { x: 12.6, minZ: -168, maxZ: -116, y: 0.16, label: 'Kiosk south sidewalk' },
+  { x: -10.2, minZ: -234, maxZ: -184, y: 0.16, label: 'Der Nischel West sidewalk' },
+  { x: 10.2, minZ: -242, maxZ: -186, y: 0.16, label: 'Roter Turm East sidewalk' },
 ];
 
 const STREET_LINES_BY_STYLE: Record<FriendStyle, string[]> = {

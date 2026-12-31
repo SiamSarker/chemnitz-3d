@@ -21,9 +21,9 @@ interface StreetRoute {
 }
 
 const SQUAD_STREET_ROUTES: StreetRoute[] = [
-  { x: 10.2, minZ: -66, maxZ: -20, y: 0.16, label: 'ALDI & Allende-Str. sidewalk' },
-  { x: -10.2, minZ: -148, maxZ: -90, y: 0.16, label: 'Kiosk boulevard sidewalk' },
-  { x: -10.4, minZ: -238, maxZ: -184, y: 0.16, label: 'Der Nischel & Roter Turm sidewalk' },
+  { x: -12.6, minZ: -68, maxZ: -22, y: 0.16, label: 'Allende-Str. & ALDI sidewalk' },
+  { x: -12.6, minZ: -152, maxZ: -90, y: 0.16, label: 'Mid-boulevard West sidewalk' },
+  { x: -10.2, minZ: -238, maxZ: -184, y: 0.16, label: 'Der Nischel & Roter Turm sidewalk' },
 ];
 
 interface FriendProfile {

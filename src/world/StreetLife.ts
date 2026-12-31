@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Interactable, NightGlowRef, SoundAPI, StreetLifeAPI } from '../types';
+import type { AABB, Interactable, NightGlowRef, SoundAPI, StreetLifeAPI } from '../types';
 import {
   createCrosswalkTexture,
   createNameBadgeTexture,
@@ -1100,13 +1100,13 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       'No elevator to the 5th floor? Respect — built-in daily cardio!',
       'Just 2 km more past Der Nischel and I earn a Laugenbrezel!',
     ],
-    new THREE.Vector3(-11.0, 0.16, -54),
+    new THREE.Vector3(-13.4, 0.16, -54),
     Math.PI,
     0x0ea5e9,
     0x0f172a,
     0x3b2a1e,
     skinColors[2],
-    { accessory: 'headband', activity: 'jog', walkMinZ: -126, walkMaxZ: -22, walkDir: -1, speed: 3.1 }
+    { accessory: 'headband', activity: 'jog', walkMinZ: -130, walkMaxZ: -22, walkDir: -1, speed: 3.1 }
   );
   buildNpc(
     'ALDI Shopper',
@@ -1115,13 +1115,13 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       'ALDI weekly deals hit different when you’re on a student budget!',
       'Entschuldigung, carrying half the bakery home — schönes Wochenende!',
     ],
-    new THREE.Vector3(10.8, 0.16, -48),
+    new THREE.Vector3(12.6, 0.16, -64),
     0,
     0x7c3aed,
     0x334155,
     0x1c1917,
     skinColors[3],
-    { accessory: 'aldi_bag', activity: 'walk', walkMinZ: -76, walkMaxZ: -28, walkDir: 1, speed: 1.65 }
+    { accessory: 'aldi_bag', activity: 'walk', walkMinZ: -92, walkMaxZ: -53, walkDir: 1, speed: 1.65 }
   );
   buildNpc(
     'Dog Walker',
@@ -1130,7 +1130,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       'Good boy, Bruno! Even dogs stop to greet you in Chemnitz — na?',
       'Long walk down the boulevard before sunset, alles gut?',
     ],
-    new THREE.Vector3(-10.8, 0.16, -118),
+    new THREE.Vector3(-13.4, 0.16, -118),
     Math.PI,
     0x65a30d,
     0x27272a,
@@ -1146,7 +1146,7 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       'Mit Alles und ein bisschen Scharf — classic fuel!',
       'Guten Hunger and crushing those TU Chemnitz exams!',
     ],
-    new THREE.Vector3(11.2, 0.16, -104),
+    new THREE.Vector3(9.2, 0.16, -104.2),
     -Math.PI / 2,
     0xdc2626,
     0x334155,
@@ -1161,13 +1161,13 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       'If the C11 tram is on time today, I consider it a personal victory.',
       'Na? Cozy golden hour for a coffee stroll past Kiosk!',
     ],
-    new THREE.Vector3(10.8, 0.16, -158),
+    new THREE.Vector3(10.2, 0.16, -206),
     0,
     0xbe123c,
     0x1e293b,
     0x27201c,
     skinColors[4],
-    { accessory: 'coffee_cup', activity: 'walk', walkMinZ: -196, walkMaxZ: -124, walkDir: 1, speed: 1.75 }
+    { accessory: 'coffee_cup', activity: 'walk', walkMinZ: -240, walkMaxZ: -184, walkDir: 1, speed: 1.75 }
   );
   buildNpc(
     'Tram Commuter',
@@ -1223,13 +1223,13 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       'Schönes Wetter for walking through the TU Chemnitz archway!',
       'Mensa Kartoffelsuppe hits the spot after a long lecture — na?',
     ],
-    new THREE.Vector3(10.6, 0.16, -272),
+    new THREE.Vector3(12.8, 0.16, -256),
     Math.PI,
     0x0284c7,
     0x1e293b,
     0x1c1917,
     skinColors[0],
-    { accessory: 'backpack', activity: 'walk', walkMinZ: -302, walkMaxZ: -242, walkDir: -1, speed: 1.85 }
+    { accessory: 'backpack', activity: 'walk', walkMinZ: -269, walkMaxZ: -244, walkDir: -1, speed: 1.85 }
   );
   buildNpc(
     'Campus Fan',
@@ -1595,7 +1595,69 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     }
   };
 
-  const updateBall = (dt: number, playerPos: THREE.Vector3, playerVel: THREE.Vector3) => {
+  const resolveBallColliders = (colliders: AABB[]) => {
+    const bx = ballMesh.position.x;
+    const bz = ballMesh.position.z;
+    const by = ballMesh.position.y;
+    const restitution = 0.62;
+
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      if (box.maxY !== undefined && by - ballRadius >= box.maxY) continue;
+
+      const cx = Math.max(box.minX, Math.min(bx, box.maxX));
+      const cz = Math.max(box.minZ, Math.min(bz, box.maxZ));
+      const dx = ballMesh.position.x - cx;
+      const dz = ballMesh.position.z - cz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= ballRadius * ballRadius) continue;
+
+      let nx = 0;
+      let nz = 0;
+      let overlap = 0;
+      if (distSq > 1e-8) {
+        const dist = Math.sqrt(distSq);
+        nx = dx / dist;
+        nz = dz / dist;
+        overlap = ballRadius - dist;
+      } else {
+        const dL = Math.abs(ballMesh.position.x - box.minX);
+        const dR = Math.abs(box.maxX - ballMesh.position.x);
+        const dN = Math.abs(ballMesh.position.z - box.minZ);
+        const dS = Math.abs(box.maxZ - ballMesh.position.z);
+        const m = Math.min(dL, dR, dN, dS);
+        if (m === dL) {
+          nx = -1;
+          overlap = dL + ballRadius;
+        } else if (m === dR) {
+          nx = 1;
+          overlap = dR + ballRadius;
+        } else if (m === dN) {
+          nz = -1;
+          overlap = dN + ballRadius;
+        } else {
+          nz = 1;
+          overlap = dS + ballRadius;
+        }
+      }
+
+      ballMesh.position.x += nx * overlap;
+      ballMesh.position.z += nz * overlap;
+      const vn = ballVel.x * nx + ballVel.z * nz;
+      if (vn < 0) {
+        ballVel.x -= (1 + restitution) * vn * nx;
+        ballVel.z -= (1 + restitution) * vn * nz;
+      }
+    }
+  };
+
+  const updateBall = (
+    dt: number,
+    playerPos: THREE.Vector3,
+    playerVel: THREE.Vector3,
+    colliders: AABB[],
+    getGroundHeight: (x: number, z: number) => number
+  ) => {
     if (kickCooldown > 0) kickCooldown -= dt;
 
     // Kick collision with Siam
@@ -1622,26 +1684,32 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
       kickCooldown = 0.16;
     }
 
-    // Gravity
-    ballVel.y -= 14.5 * dt;
-    ballMesh.position.addScaledVector(ballVel, dt);
+    // Sub-step fast kicks so ball never tunnels through thin colliders
+    const steps = Math.hypot(ballVel.x, ballVel.z) > 8 ? 2 : 1;
+    const stepDt = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      ballVel.y -= 14.5 * stepDt;
+      ballMesh.position.addScaledVector(ballVel, stepDt);
+      resolveBallColliders(colliders);
 
-    // Ground bounce & friction
-    const minY = ballGroundY + ballRadius;
-    if (ballMesh.position.y <= minY) {
-      ballMesh.position.y = minY;
-      if (ballVel.y < -0.65) {
-        ballVel.y = -ballVel.y * 0.56;
+      // Live ground bounce & friction (never floats over the road!)
+      const groundY = getGroundHeight(ballMesh.position.x, ballMesh.position.z);
+      const minY = groundY + ballRadius;
+      if (ballMesh.position.y <= minY) {
+        ballMesh.position.y = minY;
+        if (ballVel.y < -0.65) {
+          ballVel.y = -ballVel.y * 0.56;
+        } else {
+          ballVel.y = 0;
+        }
+        const friction = Math.exp(-1.75 * stepDt);
+        ballVel.x *= friction;
+        ballVel.z *= friction;
       } else {
-        ballVel.y = 0;
+        const airDrag = Math.exp(-0.22 * stepDt);
+        ballVel.x *= airDrag;
+        ballVel.z *= airDrag;
       }
-      const friction = Math.exp(-1.75 * dt);
-      ballVel.x *= friction;
-      ballVel.z *= friction;
-    } else {
-      const airDrag = Math.exp(-0.22 * dt);
-      ballVel.x *= airDrag;
-      ballVel.z *= airDrag;
     }
 
     // Keep ball inside playable Chemnitz bounds
@@ -1668,21 +1736,45 @@ export function createStreetLife(sound: SoundAPI): StreetLifeAPI {
     }
   };
 
+  const getDynamicColliders = (includeTram: boolean): AABB[] => {
+    const out: AABB[] = [];
+    for (const car of cars) {
+      out.push({
+        minX: car.laneX - 1.0,
+        maxX: car.laneX + 1.0,
+        minZ: car.z - 2.25,
+        maxZ: car.z + 2.25,
+        maxY: 1.65,
+      });
+    }
+    if (includeTram) {
+      out.push({
+        minX: -1.28,
+        maxX: 1.28,
+        minZ: tramZ - 9.2,
+        maxZ: tramZ + 9.2,
+        maxY: 3.4,
+      });
+    }
+    return out;
+  };
+
   // =========================================================================
   // PUBLIC API
   // =========================================================================
   return {
     group,
     nightGlows,
-    update(dt, elapsed, playerPos, playerVel, onNpcSpeak) {
+    update(dt, elapsed, playerPos, playerVel, colliders, getGroundHeight, onNpcSpeak) {
       const safeDt = Math.min(Math.max(dt, 0), 0.1);
       updateTram(safeDt, elapsed, playerPos);
       updateCrosswalk(safeDt);
       updateCars(safeDt, playerPos);
       updatePigeons(safeDt, playerPos);
       updateNpcs(safeDt, elapsed, playerPos, onNpcSpeak);
-      updateBall(safeDt, playerPos, playerVel);
+      updateBall(safeDt, playerPos, playerVel, colliders, getGroundHeight);
     },
+    getDynamicColliders,
     scarePigeonsNear,
     getTramInteractable(playerPos, ridingTram): Interactable | null {
       if (ridingTram) {
