@@ -8,7 +8,6 @@ import type {
   SquadAction,
   TimePreset,
 } from '../types';
-import { REUNION_CREW_BIOS } from '../world/TheaterplatzFriends';
 
 export interface HUDRuntimeState {
   timePreset: TimePreset;
@@ -87,7 +86,6 @@ export class HUD {
   // Top-right toggles
   private btnTime!: HTMLButtonElement;
   private btnBike!: HTMLButtonElement;
-  private btnGlasses!: HTMLButtonElement;
   private btnMute!: HTMLButtonElement;
   private btnRestart!: HTMLButtonElement;
   private btnHelp!: HTMLButtonElement;
@@ -104,9 +102,6 @@ export class HUD {
   private reunionModeButtons!: NodeListOf<HTMLButtonElement>;
   private reunionRecallBtn!: HTMLButtonElement;
   private reunionRecallLabel!: HTMLElement;
-  private btnCrew!: HTMLButtonElement;
-  private btnCrewClose!: HTMLButtonElement;
-  private crewPopoverEl!: HTMLElement;
   private photoToolbarEl!: HTMLElement;
   private photoToastEl!: HTMLElement;
   private photoToastTitle!: HTMLElement;
@@ -131,7 +126,6 @@ export class HUD {
   private lastGameState: GameState | null = null;
   private inPhotoMode = false;
   private helpOpen = false;
-  private crewOpen = false;
 
   constructor(root: HTMLElement, callbacks: HUDCallbacks) {
     this.root = root;
@@ -247,10 +241,6 @@ export class HUD {
             <span class="ctrl-key">B</span>
             <span class="ctrl-label" data-el="lbl-bike">Walk</span>
           </button>
-          <button type="button" class="ctrl-btn active" data-action="toggle-glasses" title="Toggle Glasses (G)">
-            <span class="ctrl-key">G</span>
-            <span class="ctrl-label" data-el="lbl-glasses">Glasses ON</span>
-          </button>
           <button type="button" class="ctrl-btn icon-only" data-action="toggle-mute" aria-label="Toggle audio" title="Mute / Unmute (M)">
             <span data-el="lbl-mute"></span>
           </button>
@@ -342,28 +332,6 @@ export class HUD {
               <button type="button" class="reunion-btn reunion-btn-recall hidden" data-reunion-action="recall">
                 <span class="reunion-label" data-el="reunion-recall-label">Recall</span>
               </button>
-              <button type="button" class="reunion-btn reunion-btn-crew" data-action="toggle-crew" aria-expanded="false">
-                <span class="reunion-label">Crew</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="hud-crew-popover hidden" data-el="crew-popover" role="dialog" aria-label="Our Crew bios">
-            <div class="crew-popover-header">
-              <span class="crew-popover-title">OUR CREW • BANGLADESH, USA &amp; CHEMNITZ</span>
-              <button type="button" class="help-popover-close" data-action="close-crew" aria-label="Close crew bios">&times;</button>
-            </div>
-            <div class="crew-popover-grid">
-              ${REUNION_CREW_BIOS.map(
-                (entry) => `
-                <div class="crew-bio-card">
-                  <div class="crew-bio-top">
-                    <span class="crew-bio-name">${entry.name}</span>
-                    <span class="crew-bio-loc">${entry.location}</span>
-                  </div>
-                  <p class="crew-bio-fact">${entry.fact}</p>
-                </div>`
-              ).join('')}
             </div>
           </div>
 
@@ -466,7 +434,6 @@ export class HUD {
 
     this.btnTime = q<HTMLButtonElement>('[data-action="cycle-time"]');
     this.btnBike = q<HTMLButtonElement>('[data-action="toggle-bike"]');
-    this.btnGlasses = q<HTMLButtonElement>('[data-action="toggle-glasses"]');
     this.btnMute = q<HTMLButtonElement>('[data-action="toggle-mute"]');
     this.btnRestart = q<HTMLButtonElement>('[data-action="restart"]');
     this.btnHelp = q<HTMLButtonElement>('[data-action="toggle-help"]');
@@ -482,9 +449,6 @@ export class HUD {
     this.reunionModeButtons = this.root.querySelectorAll<HTMLButtonElement>('.reunion-mode-btn');
     this.reunionRecallBtn = q<HTMLButtonElement>('[data-reunion-action="recall"]');
     this.reunionRecallLabel = q('[data-el="reunion-recall-label"]');
-    this.btnCrew = q<HTMLButtonElement>('[data-action="toggle-crew"]');
-    this.btnCrewClose = q<HTMLButtonElement>('[data-action="close-crew"]');
-    this.crewPopoverEl = q('[data-el="crew-popover"]');
     this.photoToolbarEl = q('[data-el="photo-toolbar"]');
     this.photoToastEl = q('[data-el="photo-toast"]');
     this.photoToastTitle = q('[data-el="photo-toast-title"]');
@@ -516,7 +480,6 @@ export class HUD {
     });
     this.btnTime.addEventListener('click', () => this.callbacks.onCycleTime());
     this.btnBike.addEventListener('click', () => this.callbacks.onToggleBike());
-    this.btnGlasses.addEventListener('click', () => this.callbacks.onToggleGlasses());
     this.btnMute.addEventListener('click', () => this.callbacks.onToggleMute());
     this.btnRestart.addEventListener('click', () => this.callbacks.onRestart());
     this.btnHelp.addEventListener('click', (e) => {
@@ -527,14 +490,6 @@ export class HUD {
     this.btnHelpClose.addEventListener('click', () => {
       this.setHelpOpen(false);
     });
-    this.btnCrew.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.setCrewOpen(!this.crewOpen);
-      this.btnCrew.blur();
-    });
-    this.btnCrewClose.addEventListener('click', () => {
-      this.setCrewOpen(false);
-    });
     this.promptEl.addEventListener('click', () => {
       this.callbacks.onInteract?.();
     });
@@ -543,9 +498,6 @@ export class HUD {
       if (!target) return;
       if (this.helpOpen && !this.helpPopoverEl.contains(target) && !this.btnHelp.contains(target)) {
         this.setHelpOpen(false);
-      }
-      if (this.crewOpen && !this.crewPopoverEl.contains(target) && !this.btnCrew.contains(target)) {
-        this.setCrewOpen(false);
       }
     });
     this.travelButtons.forEach((btn) => {
@@ -599,13 +551,6 @@ export class HUD {
     this.helpPopoverEl.classList.toggle('hidden', !open);
     this.btnHelp.classList.toggle('active', open);
     this.btnHelp.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-
-  private setCrewOpen(open: boolean): void {
-    this.crewOpen = open;
-    this.crewPopoverEl.classList.toggle('hidden', !open);
-    this.btnCrew.classList.toggle('active', open);
-    this.btnCrew.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   public toggleHelp(): void {
@@ -670,7 +615,6 @@ export class HUD {
       this.lastGameState = snapshot.state;
       if (snapshot.state !== 'RUSH' && snapshot.state !== 'FREEROAM') {
         this.setHelpOpen(false);
-        this.setCrewOpen(false);
       }
       this.titleOverlay.classList.toggle('hidden', snapshot.state !== 'TITLE');
       this.gameHud.classList.toggle(
@@ -747,10 +691,6 @@ export class HUD {
     lblBike.textContent = state.onBike ? 'Bike' : 'Walk';
     this.btnBike.classList.toggle('active', state.onBike);
 
-    const lblGlasses = this.btnGlasses.querySelector('[data-el="lbl-glasses"]')!;
-    lblGlasses.textContent = state.glassesOn ? 'Glasses ON' : 'Glasses OFF';
-    this.btnGlasses.classList.toggle('active', state.glassesOn);
-
     const lblMute = this.btnMute.querySelector('[data-el="lbl-mute"]')!;
     const wantedMuteKey = state.muted ? 'muted' : 'unmuted';
     if (lblMute.getAttribute('data-state') !== wantedMuteKey) {
@@ -768,9 +708,6 @@ export class HUD {
     }
     if (state.photoMode && this.helpOpen) {
       this.setHelpOpen(false);
-    }
-    if ((state.photoMode || !state.inTheaterplatz) && this.crewOpen) {
-      this.setCrewOpen(false);
     }
     this.inPhotoMode = state.photoMode;
     this.gameHud.classList.toggle('photo-mode', state.photoMode);
